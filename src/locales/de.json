@@ -17,7 +17,10 @@
     "signup": "Registrieren",
     "account": "Konto",
     "language": "Sprache",
-    "theme": "Design"
+    "theme": "Design",
+    "welcome": "Willkommen",
+    "stocks": "Aktien",
+    "crypto": "Krypto"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -38,7 +41,10 @@
     "yourWatchlist": "Ihre Beobachtungsliste",
     "recentTrades": "Letzte Trades",
     "topGainers": "Top-Gewinner",
-    "topLosers": "Top-Verlierer"
+    "topLosers": "Top-Verlierer",
+    "aiInsights": "KI-Einblicke",
+    "cashBalance": "Barguthaben",
+    "totalReturn": "Gesamtrendite"
   },
   "trade": {
     "buy": "Kaufen",
@@ -52,7 +58,13 @@
     "placeOrder": "Auftrag erteilen",
     "insufficientFunds": "Unzureichende Mittel",
     "orderSuccess": "Auftrag erfolgreich ausgeführt",
-    "orderFailed": "Auftrag fehlgeschlagen"
+    "orderFailed": "Auftrag fehlgeschlagen",
+    "estimatedTotal": "Geschätzte Summe",
+    "placeBuyOrder": "Kauforder aufgeben",
+    "placeSellOrder": "Verkaufsorder aufgeben",
+    "executing": "Wird ausgeführt...",
+    "livePrice": "Live-Preis",
+    "fractionalShares": "Bruchteile für Krypto verfügbar"
   },
   "portfolio": {
     "title": "Mein Portfolio",
@@ -61,7 +73,12 @@
     "allocation": "Allokation",
     "totalReturn": "Gesamtrendite",
     "unrealizedPL": "Nicht realisierter G&V",
-    "realizedPL": "Realisierter G&V"
+    "realizedPL": "Realisierter G&V",
+    "subtitle": "Verwalten Sie Ihre Investitionen und verfolgen Sie die Performance in Echtzeit",
+    "simulatedMode": "Simulationsmodus",
+    "realMode": "Echtmodus (bald)",
+    "noHoldings": "Sie haben noch keine Positionen",
+    "startTrading": "Beginnen Sie zu handeln, um Ihr Portfolio aufzubauen"
   },
   "learning": {
     "title": "Lernen",
@@ -69,6 +86,9 @@
     "progress": "Fortschritt",
     "completed": "Abgeschlossen",
     "inProgress": "In Bearbeitung",
-    "notStarted": "Nicht gestartet"
+    "notStarted": "Nicht gestartet",
+    "subtitle": "Erweitern Sie Ihr Trading-Wissen mit unseren Modulen",
+    "startLearning": "Jetzt lernen",
+    "backToHub": "Zurück zum Lernbereich"
   }
 }

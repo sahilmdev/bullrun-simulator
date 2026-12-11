@@ -24,6 +24,11 @@ export type User = {
   themePreference: 'light' | 'dark' | 'system';
   lastLoginDate?: Date;
   lastDailyBonusDate?: Date;
+  loginStreak?: number;
+  netContributions?: number;
+  lowestProfitPercent?: number;
+  role?: 'user' | 'admin';
+  sessionVersion?: number;
   resetPasswordToken?: string;
   resetPasswordExpires?: Date;
   resetOTP?: string;

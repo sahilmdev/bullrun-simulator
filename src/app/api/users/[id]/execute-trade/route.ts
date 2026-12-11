@@ -1,9 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import mongoose from 'mongoose';
 import { UserModel, PortfolioModel, TradeModel, AssetModel } from '@/lib/models/schemas';
 import { requireOwner, errorResponse, ApiError } from '@/lib/api-auth';
 import { getServerPrice, getCachedQuotes } from '@/lib/market-fetchers';
 import { checkAndAwardBadges } from '@/lib/badges-server';
+import { recordSnapshot } from '@/lib/snapshots';
 
 const MAX_QTY = 1e9;
 const EPS = 1e-9;
@@ -18,7 +19,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const body = await request.json().catch(() => null);
     const assetSymbol = typeof body?.assetSymbol === 'string' ? body.assetSymbol.toUpperCase() : '';
     const orderType = body?.orderType;
-    const quantity = Number(body?.quantity);
+    let quantity = typeof body?.quantity === 'number' ? body.quantity : NaN;
 
     if (!assetSymbol || (orderType !== 'buy' && orderType !== 'sell')) {
       throw new ApiError(400, 'Missing or invalid fields');
@@ -35,10 +36,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (!price) throw new ApiError(503, 'Live price unavailable right now. Please try again shortly.');
     const totalAmount = quantity * price;
 
+    let after_: { cashBalance: number; holdingQuantity: number } = { cashBalance: 0, holdingQuantity: 0 };
     const mongoSession = await mongoose.startSession();
     try {
       await mongoSession.withTransaction(async () => {
-        const user = await UserModel.findById(userId, { cashBalance: 1, cashEarned: 1, maxPortfolioValue: 1 }).session(mongoSession);
+        const user = await UserModel.findById(userId, { cashBalance: 1, cashEarned: 1, maxPortfolioValue: 1, netContributions: 1, lowestProfitPercent: 1 }).session(mongoSession);
         if (!user) throw new ApiError(404, 'User not found');
         let cash = typeof user.cashBalance === 'number' ? user.cashBalance : 0;
 
@@ -57,7 +59,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           if (cash + EPS < totalAmount) {
             throw new ApiError(400, `Insufficient funds. You have $${cash.toFixed(2)} but need $${totalAmount.toFixed(2)}.`);
           }
-          cash -= totalAmount;
+          cash = Math.max(0, cash - totalAmount);
           if (idx >= 0) {
             const h = holdings[idx];
             const q = h.quantity + quantity;
@@ -69,6 +71,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           if (idx === -1) throw new ApiError(400, 'You do not own this asset to sell.');
           const h = holdings[idx];
           if (h.quantity + EPS < quantity) throw new ApiError(400, 'You cannot sell more than you own.');
+          // Within rounding tolerance: sell exactly what is held, never more.
+          if (quantity > h.quantity) quantity = h.quantity;
           realizedProfit = (price - h.avgBuyPrice) * quantity;
           cash += totalAmount;
           const remaining = h.quantity - quantity;
@@ -87,8 +91,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           costBasis += h.quantity * h.avgBuyPrice;
         }
         const portfolioValue = cash + holdingsValue;
-        const totalReturn = holdingsValue - costBasis; // unrealized P/L on open positions
-        const totalReturnPercent = costBasis > 0 ? (totalReturn / costBasis) * 100 : 0;
+        // Real profit: everything the account is worth minus all money put in.
+        const contributed = user.netContributions ?? 10000;
+        const totalReturn = portfolioValue - contributed;
+        const totalReturnPercent = contributed > 0 ? (totalReturn / contributed) * 100 : 0;
 
         await UserModel.updateOne(
           { _id: userId },
@@ -99,6 +105,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
               totalReturn,
               totalReturnPercent,
               maxPortfolioValue: Math.max(user.maxPortfolioValue || 0, portfolioValue),
+              lowestProfitPercent: Math.min(user.lowestProfitPercent ?? 0, totalReturnPercent),
             },
             ...(realizedProfit > 0 ? { $inc: { cashEarned: realizedProfit } } : {}),
             $push: {
@@ -120,6 +127,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
         portfolio.holdings = holdings;
         await portfolio.save({ session: mongoSession });
+        after_ = { cashBalance: cash, holdingQuantity: holdings.find((h) => h.assetSymbol === assetSymbol)?.quantity ?? 0 };
 
         await TradeModel.create(
           [{ userId, mode: 'simulated', assetSymbol, assetType: asset.type, quantity, orderType, price, totalAmount, timestamp: new Date() }],
@@ -136,11 +144,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     } catch (e) {
       console.error('Badge check failed after trade:', e);
     }
+    // Add a point to the portfolio-value chart without delaying the response.
+    after(() => recordSnapshot(userId).then(() => {}, (e) => console.error('Snapshot after trade failed:', e)));
 
     return NextResponse.json({
       success: true,
       price,
       totalAmount,
+      cashBalance: after_.cashBalance,
+      holdingQuantity: after_.holdingQuantity,
       newBadges,
       message: `Successfully ${orderType === 'buy' ? 'bought' : 'sold'} ${quantity} ${assetSymbol} at $${price.toFixed(2)}`,
     });

@@ -217,6 +217,30 @@ export default function TradePage() {
       // Revalidate every cache key that shows balance, holdings or trades
       // (some components key by email, others by id).
       const userPrefix = `/api/users/${session.user.id}`;
+      type Holding = { assetSymbol: string; quantity: number; avgBuyPrice?: number };
+      // Show the result immediately from the server's response...
+      mutate(
+        `${userPrefix}/portfolio`,
+        (cur: { holdings: Holding[] } | undefined) => {
+          if (!cur || typeof data.holdingQuantity !== 'number') return cur;
+          const others = cur.holdings.filter((h) => h.assetSymbol !== asset.symbol);
+          const prev = cur.holdings.find((h) => h.assetSymbol === asset.symbol);
+          return {
+            ...cur,
+            holdings: data.holdingQuantity > 0
+              ? [...others, { ...(prev ?? { assetSymbol: asset.symbol, avgBuyPrice: data.price }), quantity: data.holdingQuantity }]
+              : others,
+          };
+        },
+        { revalidate: false }
+      );
+      mutate(
+        userPrefix,
+        (cur: Record<string, unknown> | undefined) =>
+          cur && typeof data.cashBalance === 'number' ? { ...cur, cashBalance: data.cashBalance } : cur,
+        { revalidate: false }
+      );
+      // ...then refetch everything that shows balance, holdings or trades.
       mutate((key) => typeof key === 'string' && key.startsWith(userPrefix));
 
       toast({

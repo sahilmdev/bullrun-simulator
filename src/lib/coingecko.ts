@@ -16,7 +16,7 @@ const CRYPTO_ID_MAP: Record<string, string> = {
   XRP: 'ripple',
   ADA: 'cardano',
   DOGE: 'dogecoin',
-  MATIC: 'matic-network',
+  MATIC: 'polygon-ecosystem-token', // MATIC was migrated to POL
   AVAX: 'avalanche-2',
   LINK: 'chainlink',
   UNI: 'uniswap',
@@ -52,7 +52,7 @@ export async function fetchCryptoHistory(
     // Use market_chart endpoint - free tier supports this without auth
     // This gives us historical data for the past N days
     const url = `${COINGECKO_BASE_URL}/coins/${coinId}/market_chart?` +
-      `vs_currency=usd&days=${daysCount}`;
+      `vs_currency=usd&days=${daysCount}`;
     const response = await fetch(url);
     
     if (!response.ok) {
@@ -75,7 +75,7 @@ export async function fetchCryptoHistory(
       .map((p: [number, number]) => ({
         timestamp: p[0],
         price: p[1],
-      }));
+      }));
     return history;
   } catch (error) {
     console.error(`  ❌ Error fetching ${symbol}:`, error);

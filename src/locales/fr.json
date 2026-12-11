@@ -17,7 +17,10 @@
     "signup": "S'inscrire",
     "account": "Compte",
     "language": "Langue",
-    "theme": "Thème"
+    "theme": "Thème",
+    "welcome": "Bienvenue",
+    "stocks": "Actions",
+    "crypto": "Crypto"
   },
   "nav": {
     "dashboard": "Tableau de bord",
@@ -38,7 +41,10 @@
     "yourWatchlist": "Votre liste de suivi",
     "recentTrades": "Transactions récentes",
     "topGainers": "Meilleurs gains",
-    "topLosers": "Principales pertes"
+    "topLosers": "Principales pertes",
+    "aiInsights": "Analyses IA",
+    "cashBalance": "Solde de trésorerie",
+    "totalReturn": "Rendement total"
   },
   "trade": {
     "buy": "Acheter",
@@ -52,7 +58,13 @@
     "placeOrder": "Passer commande",
     "insufficientFunds": "Fonds insuffisants",
     "orderSuccess": "Commande exécutée avec succès",
-    "orderFailed": "Échec de la commande"
+    "orderFailed": "Échec de la commande",
+    "estimatedTotal": "Total estimé",
+    "placeBuyOrder": "Passer l'ordre d'achat",
+    "placeSellOrder": "Passer l'ordre de vente",
+    "executing": "Exécution...",
+    "livePrice": "Prix en direct",
+    "fractionalShares": "Fractions disponibles pour les cryptos"
   },
   "portfolio": {
     "title": "Mon Portefeuille",
@@ -61,7 +73,12 @@
     "allocation": "Répartition",
     "totalReturn": "Rendement total",
     "unrealizedPL": "P&L non réalisé",
-    "realizedPL": "P&L réalisé"
+    "realizedPL": "P&L réalisé",
+    "subtitle": "Gérez vos investissements et suivez vos performances en temps réel",
+    "simulatedMode": "Mode simulé",
+    "realMode": "Mode réel (bientôt)",
+    "noHoldings": "Vous n'avez encore aucune position",
+    "startTrading": "Commencez à trader pour constituer votre portefeuille"
   },
   "learning": {
     "title": "Apprentissage",
@@ -69,6 +86,9 @@
     "progress": "Progression",
     "completed": "Terminé",
     "inProgress": "En cours",
-    "notStarted": "Non commencé"
+    "notStarted": "Non commencé",
+    "subtitle": "Développez vos connaissances avec nos modules sélectionnés",
+    "startLearning": "Commencer l'apprentissage",
+    "backToHub": "Retour au centre d'apprentissage"
   }
 }

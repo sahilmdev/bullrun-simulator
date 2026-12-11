@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import { AssetModel } from '@/lib/models/schemas';
-import { cached, PUBLIC_CACHE_HEADERS } from '@/lib/memo-cache';
+import { cached } from '@/lib/memo-cache';
+import { getCachedQuotes } from '@/lib/market-fetchers';
 
 // Asset metadata changes only when seeded; live prices come from /api/market/quotes.
 export async function GET() {
@@ -21,7 +22,17 @@ export async function GET() {
         initialPrice: asset.initialPrice,
       }));
     });
-    return NextResponse.json(assets, { headers: PUBLIC_CACHE_HEADERS });
+    // Metadata is cached; prices come from the shared live-quote cache.
+    const quotes = await getCachedQuotes().catch(() => null);
+    const withLive = quotes
+      ? assets.map((a) => {
+          const q = quotes[a.symbol];
+          return q
+            ? { ...a, price: q.price, change: q.change, changePercent: q.changePercent, marketCap: q.marketCap ?? a.marketCap }
+            : a;
+        })
+      : assets;
+    return NextResponse.json(withLive, { headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' } });
   } catch (error) {
     console.error('Error fetching assets:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });

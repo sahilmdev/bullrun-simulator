@@ -1,6 +1,7 @@
 import { BadgeModel, PortfolioModel, TradeModel, UserModel } from '@/lib/models/schemas';
 import { adjustBalance } from '@/lib/ledger';
 import { cached } from '@/lib/memo-cache';
+import { currentPrices, valuePortfolio } from '@/lib/snapshots';
 
 export const BADGE_REWARDS: Record<string, number> = {
   legendary: 5000,
@@ -22,8 +23,8 @@ export interface AwardedBadge {
  */
 export async function checkAndAwardBadges(userId: string): Promise<AwardedBadge[]> {
   const [user, allBadges, trades, portfolio] = await Promise.all([
-    UserModel.findById(userId, { badgeIds: 1, portfolioValue: 1, maxPortfolioValue: 1, totalReturn: 1, cashEarned: 1 }).lean(),
-    cached('badges-full', 10 * 60_000, () => BadgeModel.find({}).lean()),
+    UserModel.findById(userId, { badgeIds: 1, portfolioValue: 1, maxPortfolioValue: 1, cashBalance: 1, cashEarned: 1, loginStreak: 1, netContributions: 1, lowestProfitPercent: 1 }).lean(),
+    cached('badges-full', 10 * 60_000, () => BadgeModel.find({}).lean().exec()),
     TradeModel.find({ userId }, { totalAmount: 1, assetType: 1 }).lean(),
     PortfolioModel.findOne({ userId, mode: 'simulated' }, { holdings: 1 }).lean(),
   ]);
@@ -31,7 +32,15 @@ export async function checkAndAwardBadges(userId: string): Promise<AwardedBadge[
 
   const earned = new Set(user.badgeIds || []);
   const holdings = portfolio?.holdings || [];
-  const maxValue = user.maxPortfolioValue || 0;
+  const prices = await currentPrices().catch(() => ({} as Record<string, number>));
+  const { totalValue } = valuePortfolio(user.cashBalance ?? 0, holdings, prices);
+  const contributed = user.netContributions ?? 10000;
+  const profit = totalValue - contributed;
+  const profitPercent = contributed > 0 ? (profit / contributed) * 100 : 0;
+  const lowestPercent = Math.min(user.lowestProfitPercent ?? 0, profitPercent);
+  if (lowestPercent < (user.lowestProfitPercent ?? 0)) {
+    await UserModel.updateOne({ _id: userId }, { $min: { lowestProfitPercent: lowestPercent } });
+  }
 
   const conditions: Record<string, boolean> = {
     first_trade: trades.length > 0,
@@ -40,11 +49,15 @@ export async function checkAndAwardBadges(userId: string): Promise<AwardedBadge[
     crypto_pioneer: trades.some((t) => t.assetType === 'crypto'),
     stock_specialist: trades.some((t) => t.assetType === 'stock'),
     diversifier: holdings.length >= 5,
-    dollar_millionaire: (user.portfolioValue || 0) >= 1_000_000,
+    dollar_millionaire: totalValue >= 1_000_000,
     megawhale: trades.some((t) => t.totalAmount >= 50000),
     cash_collector: (user.cashEarned || 0) >= 100000,
-    profit_master: (user.totalReturn || 0) >= 50000,
-    comeback_kid: maxValue >= 10000 && (user.portfolioValue || 0) >= maxValue * 0.5 && (user.totalReturn || 0) > 0,
+    // Profit = portfolio value - money put in (start, deposits, bonuses, rewards).
+    profit_target: profit >= 20000,
+    profit_master: profit >= 50000,
+    streak_badge: (user.loginStreak || 0) >= 5,
+    // Was down 50% or more at some point, and is back in profit now.
+    comeback_kid: lowestPercent <= -50 && profit > 0,
   };
 
   const awarded: AwardedBadge[] = [];

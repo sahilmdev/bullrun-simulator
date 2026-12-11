@@ -22,7 +22,7 @@ export default function SignupPage() {
   const { data: session, status } = useSession();
 
   useEffect(() => {
-    if (session) {
+    if (session?.user) {
       router.replace('/');
     }
   }, [session, router]);
@@ -73,7 +73,7 @@ export default function SignupPage() {
     }
   };
 
-  if (status === 'loading' || session) {
+  if (status === 'loading' || session?.user) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <div className="animate-pulse flex flex-col items-center">

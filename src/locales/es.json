@@ -14,7 +14,9 @@
     "success": "Éxito",
     "account": "Cuenta",
     "language": "Idioma",
-    "theme": "Tema"
+    "theme": "Tema",
+    "stocks": "Acciones",
+    "crypto": "Cripto"
   },
   "nav": {
     "dashboard": "Panel",

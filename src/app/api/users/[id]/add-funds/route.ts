@@ -10,13 +10,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const body = await request.json().catch(() => null);
     const amount = body?.amount;
 
-    if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0) {
-      throw new ApiError(400, 'Invalid amount. Must be a positive number.');
+    const rounded = typeof amount === 'number' && Number.isFinite(amount) ? Math.round(amount * 100) / 100 : NaN;
+    if (!Number.isFinite(rounded) || rounded < 0.01) {
+      throw new ApiError(400, 'Invalid amount. Must be at least $0.01.');
     }
-    if (amount > 100000) {
+    if (rounded > 100000) {
       throw new ApiError(400, 'Maximum deposit is $100,000 per transaction.');
     }
-    const rounded = Math.round(amount * 100) / 100;
 
     const updated = await adjustBalance({
       userId: user._id,

@@ -27,6 +27,23 @@ export async function rateLimit(key: string, limit: number, windowSec: number): 
   }
 }
 
+/**
+ * The caller's IP, from headers the hosting platform sets itself. The first
+ * X-Forwarded-For entry is NOT used: clients can put anything there, which
+ * would give an attacker a fresh rate-limit bucket on every request.
+ * On Vercel `x-vercel-forwarded-for` / `x-real-ip` are set by the edge; locally
+ * there is no proxy, so all requests share the 'unknown' bucket.
+ */
+export function ipFromHeaders(headers: Headers | Record<string, string | string[] | undefined>) {
+  const get = (name: string) => {
+    if (headers instanceof Headers) return headers.get(name) ?? undefined;
+    const v = headers[name];
+    return Array.isArray(v) ? v[0] : v;
+  };
+  const ip = (get('x-vercel-forwarded-for') || get('x-real-ip') || '').split(',')[0].trim();
+  return ip || 'unknown';
+}
+
 export function clientIp(req: Request) {
-  return (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || req.headers.get('x-real-ip') || 'unknown';
+  return ipFromHeaders(req.headers);
 }

@@ -14,19 +14,25 @@ export const generateOtp = () => crypto.randomInt(100000, 1000000).toString();
  */
 export async function verifyOtp(email: string, otp: string) {
   if (typeof email !== 'string' || typeof otp !== 'string' || !/^\d{6}$/.test(otp)) return null;
-  const user = await UserModel.findOne({ email: email.toLowerCase().trim() });
-  if (!user || !user.resetOTP || !user.resetOTPExpires || user.resetOTPExpires.getTime() < Date.now()) return null;
-  if ((user.resetOTPAttempts || 0) >= OTP_MAX_ATTEMPTS) return null;
+  // Reserve one attempt atomically; once OTP_MAX_ATTEMPTS are used the filter
+  // stops matching, however many requests arrive at the same moment.
+  const user = await UserModel.findOneAndUpdate(
+    {
+      email: email.toLowerCase().trim(),
+      resetOTP: { $exists: true },
+      resetOTPExpires: { $gt: new Date() },
+      $or: [{ resetOTPAttempts: { $exists: false } }, { resetOTPAttempts: { $lt: OTP_MAX_ATTEMPTS } }],
+    },
+    { $inc: { resetOTPAttempts: 1 } },
+    { new: true }
+  );
+  if (!user || !user.resetOTP) return null;
 
   const ok = crypto.timingSafeEqual(Buffer.from(hashOtp(otp)), Buffer.from(user.resetOTP));
   if (!ok) {
-    const attempts = (user.resetOTPAttempts || 0) + 1;
-    await UserModel.updateOne(
-      { _id: user._id },
-      attempts >= OTP_MAX_ATTEMPTS
-        ? { $set: { resetOTPAttempts: attempts }, $unset: { resetOTP: 1, resetOTPExpires: 1 } }
-        : { $set: { resetOTPAttempts: attempts } }
-    );
+    if ((user.resetOTPAttempts || 0) >= OTP_MAX_ATTEMPTS) {
+      await UserModel.updateOne({ _id: user._id }, { $unset: { resetOTP: 1, resetOTPExpires: 1 } });
+    }
     return null;
   }
   return user;

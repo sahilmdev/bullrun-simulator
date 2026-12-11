@@ -25,7 +25,7 @@ export const mockBadges: Badge[] = [
   {
     id: 'streak_badge',
     title: 'Streak',
-    description: 'Awarded for logging in 5 days in a row.',
+    description: 'Claim your daily bonus 5 days in a row.',
     icon: 'Flame',
     unlockedIcon: 'Flame',
     rarity: 'rare',

@@ -13,13 +13,17 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const symbol = searchParams.get('symbol')?.toUpperCase();
-    const range = searchParams.get('range') || '1D'; // 6H, 1D, 1W, 1M, 1Y, 5Y, ALL
+    const range = (searchParams.get('range') || '1D').toUpperCase(); // 6H, 1D, 1W, 1M, 1Y, 5Y, ALL
     
     if (!symbol || !YAHOO_SYMBOL_MAP[symbol]) {
       return NextResponse.json(
         { error: 'A supported symbol parameter is required' },
         { status: 400 }
       );
+    }
+
+    if (!['6H', '1D', '1W', '1M', '1Y', '5Y', 'ALL'].includes(range)) {
+      return NextResponse.json({ error: 'Invalid range' }, { status: 400 });
     }
 
     // Redis cache of the final, downsampled series
@@ -86,12 +90,19 @@ export async function GET(request: NextRequest) {
     // Stored history is mixed-granularity (minute data for recent weeks, sparse
     // older points, some stale fallback prices), so it is only a fallback.
     let priceHistory: { timestamp: number; price: number }[] = [];
+    // Yahoo covers stocks and crypto at every interval; CoinGecko is the
+    // crypto fallback (its free tier caps history and granularity).
     try {
-      priceHistory = isCryptoSymbol(symbol)
-        ? await fetchCryptoHistory(symbol, startTime, endTime)
-        : await fetchHistoricalData(symbol, startTime, endTime, yahooInterval);
+      priceHistory = await fetchHistoricalData(symbol, startTime, endTime, yahooInterval);
     } catch (apiError) {
-      console.error('External API fetch failed:', apiError);
+      console.error('Yahoo history fetch failed:', apiError);
+    }
+    if (priceHistory.length === 0 && isCryptoSymbol(symbol)) {
+      try {
+        priceHistory = await fetchCryptoHistory(symbol, startTime, endTime);
+      } catch (apiError) {
+        console.error('CoinGecko history fetch failed:', apiError);
+      }
     }
 
     if (priceHistory.length > 0) {

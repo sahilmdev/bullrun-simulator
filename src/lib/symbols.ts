@@ -17,6 +17,7 @@ export const YAHOO_SYMBOL_MAP: Record<string, string> = {
   ...Object.fromEntries(STOCK_SYMBOLS.map((s) => [s, s])),
   ...Object.fromEntries(CRYPTO_SYMBOLS.map((s) => [s, `${s}-USD`])),
   MATIC: 'POL28321-USD',
+  UNI: 'UNI7083-USD', // plain UNI-USD returns no data on Yahoo
 };
 
 const REVERSE_YAHOO_MAP: Record<string, string> = Object.fromEntries(

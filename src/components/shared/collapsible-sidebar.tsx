@@ -41,11 +41,12 @@ export function CollapsibleSidebar() {
   };
 
   return (
-    <div className="fixed inset-y-0 left-0 z-50 flex">
+    <>
+    <div className="fixed inset-y-0 left-0 z-50 hidden md:flex">
       {/* Icon-only sidebar */}
       <div className="flex flex-col items-center gap-4 border-r border-border/20 bg-background/95 backdrop-blur-sm py-6 px-3 w-20 transition-all duration-300">
         {/* Logo */}
-        <Link href="/" className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 hover:bg-primary/20 transition-colors">
+        <Link href="/" aria-label="BullRun home" className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 hover:bg-primary/20 transition-colors">
           <BullRunLogo className="h-5 w-5 text-primary" />
         </Link>
 
@@ -61,6 +62,8 @@ export function CollapsibleSidebar() {
                   : 'hover:bg-accent/50 text-foreground/70 hover:text-foreground'
               }`}
               title={item.title}
+              aria-label={item.title}
+              aria-current={pathname === item.href ? 'page' : undefined}
             >
               <span className="flex h-5 w-5 items-center justify-center">
                 {item.icon}
@@ -92,7 +95,7 @@ export function CollapsibleSidebar() {
         {/* User Menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="flex h-10 w-10 items-center justify-center rounded-lg hover:bg-accent/50 transition-colors group relative">
+            <button aria-label="Account menu" className="flex h-10 w-10 items-center justify-center rounded-lg hover:bg-accent/50 transition-colors group relative">
               <Avatar className="h-7 w-7">
                 <AvatarImage src={userData?.avatar || session?.user?.image || ''} alt={userData?.fullName || session?.user?.name || ''} />
                 <AvatarFallback className="bg-primary/10 text-primary text-xs font-medium">
@@ -231,5 +234,29 @@ export function CollapsibleSidebar() {
         </div>
       </div>
     </div>
+
+    {/* Phones: bottom tab bar instead of the side rail */}
+    <nav
+      aria-label="Main"
+      className="fixed inset-x-0 bottom-0 z-50 flex border-t border-border/40 bg-background/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] md:hidden"
+    >
+      {[...NAV_ITEMS, { title: t('nav.profile'), href: '/profile', icon: <User className="h-5 w-5" /> }].map((item) => {
+        const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={active ? 'page' : undefined}
+            className={`flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+              active ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <span className="flex h-5 w-5 items-center justify-center">{item.icon}</span>
+            {item.title}
+          </Link>
+        );
+      })}
+    </nav>
+    </>
   );
 }

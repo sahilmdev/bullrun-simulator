@@ -12,7 +12,9 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "seed": "tsx src/scripts/seed-mongodb.ts",
-    "seed:update": "tsx src/scripts/seed-mongodb-v2.ts"
+    "seed:update": "tsx src/scripts/seed-mongodb-v2.ts",
+    "create-admin": "tsx src/scripts/create-admin.ts",
+    "test:e2e": "node tests/e2e/api.e2e.mjs"
   },
   "dependencies": {
     "@genkit-ai/google-genai": "^1.20.0",

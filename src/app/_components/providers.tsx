@@ -21,6 +21,8 @@ function PricePoller() {
 export function Providers({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAuthPage = ['/login', '/signup', '/forgot-password', '/reset-password'].includes(pathname);
+  // The admin area has its own layout and doesn't need the trading app shell.
+  const isStandalonePage = isAuthPage || pathname.startsWith('/admin');
 
   return (
     <ThemeProvider
@@ -32,7 +34,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <TranslationProvider>
         <AppDatabaseProvider>
           <KeyboardShortcutsProvider>
-            {isAuthPage ? (
+            {isStandalonePage ? (
               children
             ) : (
               <>
@@ -41,7 +43,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
               </>
             )}
             <KeyboardShortcutsModal />
-            <TradingTutorial />
+            {!isStandalonePage && <TradingTutorial />}
             <Toaster />
           </KeyboardShortcutsProvider>
         </AppDatabaseProvider>

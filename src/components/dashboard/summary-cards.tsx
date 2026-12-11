@@ -9,6 +9,7 @@ import { useSession } from 'next-auth/react';
 import useSWR, { mutate } from 'swr';
 import { Button } from '../ui/button';
 import { useToast } from '@/hooks/use-toast';
+import { showBadgeToasts } from '@/lib/badge-service';
 import {
   Dialog,
   DialogContent,
@@ -58,9 +59,10 @@ export function SummaryCards() {
       if (data.success) {
         toast({
           title: 'Daily Bonus Claimed!',
-          description: data.message,
+          description: data.loginStreak > 1 ? `${data.message} ${data.loginStreak}-day streak!` : data.message,
           duration: 7000,
         });
+        if (data.newBadges?.length) showBadgeToasts(data.newBadges, toast);
         
         // Update local SWR cache immediately to hide the button
         mutate(
@@ -130,8 +132,12 @@ export function SummaryCards() {
 
       const data = await response.json();
       
-      // Revalidate user data
-      mutate(`/api/users/${session.user.id}`);
+      // Show the new balance immediately, then refetch.
+      mutate(
+        `/api/users/${session.user.id}`,
+        (cur: Record<string, unknown> | undefined) => (cur ? { ...cur, cashBalance: data.newBalance } : cur),
+        { revalidate: true }
+      );
 
       toast({
         title: 'Funds Added Successfully',

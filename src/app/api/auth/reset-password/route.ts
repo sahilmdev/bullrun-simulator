@@ -30,6 +30,8 @@ export async function POST(request: NextRequest) {
       {
         $set: { password: await bcrypt.hash(password, 12) },
         $unset: { resetOTP: 1, resetOTPExpires: 1, resetOTPAttempts: 1 },
+        // Signs out every session that was open before the reset.
+        $inc: { sessionVersion: 1 },
       }
     );
     return NextResponse.json({

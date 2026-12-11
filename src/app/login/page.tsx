@@ -21,7 +21,7 @@ export default function LoginPage() {
   const { toast } = useToast();
 
   useEffect(() => {
-    if (session) {
+    if (session?.user) {
       router.replace('/');
     }
   }, [session, router]);
@@ -57,7 +57,7 @@ export default function LoginPage() {
     }
   };
 
-  if (status === 'loading' || session) {
+  if (status === 'loading' || session?.user) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <div className="animate-pulse flex flex-col items-center">

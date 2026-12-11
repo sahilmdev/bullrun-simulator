@@ -1,46 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-// Map our symbols to Yahoo Finance symbols
-const YAHOO_SYMBOL_MAP: Record<string, string> = {
-  // Stocks - use as-is
-  AAPL: 'AAPL',
-  GOOGL: 'GOOGL',
-  MSFT: 'MSFT',
-  TSLA: 'TSLA',
-  AMZN: 'AMZN',
-  NVDA: 'NVDA',
-  META: 'META',
-  JPM: 'JPM',
-  V: 'V',
-  JNJ: 'JNJ',
-  WMT: 'WMT',
-  PG: 'PG',
-  UNH: 'UNH',
-  HD: 'HD',
-  MA: 'MA',
-  INTC: 'INTC',
-  CRM: 'CRM',
-  IBM: 'IBM',
-  BA: 'BA',
-  GE: 'GE',
-  KO: 'KO',
-  PEP: 'PEP',
-  MCD: 'MCD',
-  NFLX: 'NFLX',
-  AMD: 'AMD',
-  
-  // Crypto - add -USD suffix for Yahoo Finance
-  BTC: 'BTC-USD',
-  ETH: 'ETH-USD',
-  SOL: 'SOL-USD',
-  XRP: 'XRP-USD',
-  ADA: 'ADA-USD',
-  DOGE: 'DOGE-USD',
-  MATIC: 'MATIC-USD',
-  AVAX: 'AVAX-USD',
-  LINK: 'LINK-USD',
-  UNI: 'UNI-USD',
-};
+// Shared map: includes the special Yahoo tickers for MATIC and UNI.
+import { YAHOO_SYMBOL_MAP } from '@/lib/symbols';
 
 export async function GET(
   request: NextRequest,
@@ -49,7 +10,7 @@ export async function GET(
   try {
     const { symbol: rawSymbol } = await params;
     const symbol = rawSymbol.toUpperCase();
-    const yahooSymbol = YAHOO_SYMBOL_MAP[symbol];
+    const yahooSymbol = Object.prototype.hasOwnProperty.call(YAHOO_SYMBOL_MAP, symbol) ? YAHOO_SYMBOL_MAP[symbol] : undefined;
 
     if (!yahooSymbol) {
       return NextResponse.json({ error: 'Symbol not supported' }, { status: 400 });
@@ -62,7 +23,7 @@ export async function GET(
     const quote = await yf.quote(yahooSymbol);
 
     if (!quote || quote.regularMarketPrice == null) {
-      return NextResponse.json({ error: 'Failed to fetch quote' }, { status: 500 });
+      return NextResponse.json({ error: 'Quote unavailable right now' }, { status: 503 });
     }
 
     return NextResponse.json({

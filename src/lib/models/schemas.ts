@@ -40,6 +40,15 @@ const UserSchema = new Schema<UserDocument>({
   resetOTPRequestedAt: Date,
   lastLoginDate: Date,
   lastDailyBonusDate: Date,
+  loginStreak: { type: Number, default: 0 },
+  // Money put into the account (start balance, deposits, bonuses, rewards).
+  // Portfolio value minus this is the player's real trading profit.
+  netContributions: { type: Number, default: 10000 },
+  // Lowest profit % ever seen; used by the Comeback Kid badge.
+  lowestProfitPercent: { type: Number, default: 0 },
+  role: { type: String, enum: ['user', 'admin'], default: 'user' },
+  // Incremented on password reset; sessions issued before that stop working.
+  sessionVersion: { type: Number, default: 0 },
 }, { timestamps: true });
 
 export const UserModel: Model<UserDocument> = mongoose.models.User || mongoose.model<UserDocument>('User', UserSchema);

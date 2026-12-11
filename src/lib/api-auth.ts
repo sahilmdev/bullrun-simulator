@@ -21,7 +21,12 @@ export async function requireOwner(id: string) {
   const sessionId = session?.user?.id;
   if (!sessionEmail) throw new ApiError(401, 'Unauthorized');
 
-  const decoded = decodeURIComponent(id);
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(id);
+  } catch {
+    throw new ApiError(400, 'Invalid user identifier');
+  }
   const isEmail = decoded.includes('@');
   if (!isEmail && !mongoose.Types.ObjectId.isValid(decoded)) {
     throw new ApiError(400, 'Invalid user identifier');
@@ -35,6 +40,24 @@ export async function requireOwner(id: string) {
     : await UserModel.findOne({ email: sessionEmail });
   if (!user || user.email.toLowerCase() !== sessionEmail) throw new ApiError(404, 'User not found');
   return user;
+}
+
+/**
+ * Admin-only routes. The role is re-read from the database on every call, so
+ * demoting an admin takes effect immediately even with an old session token.
+ */
+export async function requireAdmin() {
+  const session = await getServerSession(authOptions);
+  const sessionId = session?.user?.id;
+  if (!sessionId) throw new ApiError(401, 'Unauthorized');
+  if (session.user.role !== 'admin') throw new ApiError(403, 'Forbidden');
+
+  await connectToDatabase();
+  const admin = mongoose.Types.ObjectId.isValid(sessionId)
+    ? await UserModel.findById(sessionId, { email: 1, role: 1 }).lean()
+    : null;
+  if (!admin || admin.role !== 'admin') throw new ApiError(403, 'Forbidden');
+  return admin;
 }
 
 export function errorResponse(error: unknown, fallback = 'Internal server error') {

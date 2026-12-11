@@ -17,7 +17,10 @@
     "signup": "注册",
     "account": "账户",
     "language": "语言",
-    "theme": "主题"
+    "theme": "主题",
+    "welcome": "欢迎",
+    "stocks": "股票",
+    "crypto": "加密货币"
   },
   "nav": {
     "dashboard": "仪表板",
@@ -38,7 +41,10 @@
     "yourWatchlist": "您的观察列表",
     "recentTrades": "最近交易",
     "topGainers": "涨幅榜",
-    "topLosers": "跌幅榜"
+    "topLosers": "跌幅榜",
+    "aiInsights": "AI 洞察",
+    "cashBalance": "现金余额",
+    "totalReturn": "总收益"
   },
   "trade": {
     "buy": "买入",
@@ -52,7 +58,13 @@
     "placeOrder": "下单",
     "insufficientFunds": "资金不足",
     "orderSuccess": "订单执行成功",
-    "orderFailed": "订单失败"
+    "orderFailed": "订单失败",
+    "estimatedTotal": "预计总额",
+    "placeBuyOrder": "提交买单",
+    "placeSellOrder": "提交卖单",
+    "executing": "执行中...",
+    "livePrice": "实时价格",
+    "fractionalShares": "加密货币支持小数数量"
   },
   "portfolio": {
     "title": "我的投资组合",
@@ -61,7 +73,12 @@
     "allocation": "配置",
     "totalReturn": "总收益",
     "unrealizedPL": "未实现盈亏",
-    "realizedPL": "已实现盈亏"
+    "realizedPL": "已实现盈亏",
+    "subtitle": "管理您的投资并实时跟踪表现",
+    "simulatedMode": "模拟模式",
+    "realMode": "真实模式（即将推出）",
+    "noHoldings": "您还没有任何持仓",
+    "startTrading": "开始交易以建立您的投资组合"
   },
   "learning": {
     "title": "学习",
@@ -69,6 +86,9 @@
     "progress": "进度",
     "completed": "已完成",
     "inProgress": "进行中",
-    "notStarted": "未开始"
+    "notStarted": "未开始",
+    "subtitle": "通过精选模块提升您的交易知识",
+    "startLearning": "开始学习",
+    "backToHub": "返回学习中心"
   }
 }

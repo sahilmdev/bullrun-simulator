@@ -25,8 +25,15 @@ export async function adjustBalance(opts: {
 }) {
   const { userId, amount, type, description, reference, extraFilter = {}, extraSet = {}, extraInc = {}, addBadgeId, session } = opts;
   const now = new Date();
+  // Anything that isn't a trade (deposits, bonuses, rewards, admin changes)
+  // moves the contribution total, so profit = value - contributions.
+  const allInc: Record<string, number> =
+    type === 'trade' ? extraInc : { ...extraInc, netContributions: (extraInc.netContributions ?? 0) + amount };
   const incs = Object.fromEntries(
-    Object.entries(extraInc).map(([k, v]) => [k, { $add: [{ $ifNull: [`$${k}`, 0] }, v] }])
+    Object.entries(allInc).map(([k, v]) => [
+      k,
+      { $add: [{ $ifNull: ['$' + k, k === 'netContributions' ? 10000 : 0] }, v] },
+    ])
   );
 
   const pipeline = [

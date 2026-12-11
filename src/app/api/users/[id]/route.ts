@@ -53,8 +53,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     }
     if ('avatar' in body) {
       const a = body.avatar;
-      if (a !== null && (typeof a !== 'string' || !/^data:image\/(png|jpe?g|webp|gif);base64,/.test(a) || a.length > MAX_AVATAR_BYTES)) {
-        throw new ApiError(400, 'Avatar must be a PNG/JPEG/WebP/GIF image under 200 KB');
+      if (a !== null && (typeof a !== 'string' || !/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(a) || a.length > MAX_AVATAR_BYTES)) {
+        throw new ApiError(400, 'Avatar must be a PNG/JPEG/WebP/GIF image under 300 KB');
       }
       update.avatar = a ?? undefined;
     }

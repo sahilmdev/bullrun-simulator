@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireOwner, errorResponse } from '@/lib/api-auth';
 import { adjustBalance } from '@/lib/ledger';
+import { checkAndAwardBadges } from '@/lib/badges-server';
 
 const BONUS_AMOUNT = 1000;
 
@@ -20,6 +21,7 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
     const { id } = await params;
     const user = await requireOwner(id);
     const now = new Date();
+    const yesterdayStart = new Date(utcDayStart(now).getTime() - 24 * 60 * 60 * 1000);
 
     const updated = await adjustBalance({
       userId: user._id,
@@ -31,7 +33,19 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
       extraFilter: {
         $or: [{ lastDailyBonusDate: { $exists: false } }, { lastDailyBonusDate: null }, { lastDailyBonusDate: { $lt: utcDayStart(now) } }],
       },
-      extraSet: { lastDailyBonusDate: now, lastLoginDate: now },
+      extraSet: {
+        lastDailyBonusDate: now,
+        lastLoginDate: now,
+        // Claimed yesterday (UTC) -> streak continues; otherwise it restarts at 1.
+        // Evaluated against the pre-update document, so it reads the old date.
+        loginStreak: {
+          $cond: [
+            { $gte: [{ $ifNull: ['$lastDailyBonusDate', new Date(0)] }, yesterdayStart] },
+            { $add: [{ $ifNull: ['$loginStreak', 0] }, 1] },
+            1,
+          ],
+        },
+      },
     });
 
     if (!updated) {
@@ -46,8 +60,17 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
       );
     }
 
+    let newBadges: Awaited<ReturnType<typeof checkAndAwardBadges>> = [];
+    try {
+      newBadges = await checkAndAwardBadges(String(user._id));
+    } catch (e) {
+      console.error('Badge check failed after bonus:', e);
+    }
+
     return NextResponse.json({
       success: true,
+      newBadges,
+      loginStreak: (updated as { loginStreak?: number }).loginStreak ?? 1,
       bonusAmount: BONUS_AMOUNT,
       previousBalance: updated.cashBalance - BONUS_AMOUNT,
       newBalance: updated.cashBalance,

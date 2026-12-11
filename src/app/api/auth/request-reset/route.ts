@@ -25,7 +25,9 @@ export async function POST(request: NextRequest) {
     // Throttle: one code per minute per account (prevents email spam and attempt resets).
     const last = user.resetOTPRequestedAt ? new Date(user.resetOTPRequestedAt).getTime() : 0;
     if (Date.now() - last < OTP_RESEND_COOLDOWN_MS) {
-      return NextResponse.json({ error: 'Please wait a minute before requesting another code.' }, { status: 429 });
+      // Same answer as for unknown emails, so the response never reveals
+      // whether an account exists. No new code is sent.
+      return NextResponse.json({ success: true, message: GENERIC });
     }
 
     const otp = generateOtp();
