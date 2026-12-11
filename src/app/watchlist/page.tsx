@@ -20,6 +20,7 @@ import { Star, CheckCircle2, Circle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAssetPrices } from '@/hooks/use-asset-prices';
 import dynamic from 'next/dynamic';
+import { formatCompactUSD } from '@/lib/format';
 
 // Pulls in lightweight-charts; only loaded when a comparison is shown.
 const WatchlistComparison = dynamic(() => import('@/components/dashboard/watchlist-comparison').then((m) => m.WatchlistComparison), { ssr: false });
@@ -188,7 +189,7 @@ export default function WatchlistPage() {
                         {changePercent.toFixed(2)}%
                       </TableCell>
                       <TableCell className="text-right">
-                        ${(marketCap / 1_000_000_000).toFixed(2)}B
+                        {formatCompactUSD(marketCap)}
                       </TableCell>
                     </TableRow>
                   )

@@ -17,6 +17,7 @@ import { Button } from '../ui/button';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import useSWR from 'swr';
+import { formatUSD } from '@/lib/format';
 
 
 export function RecentTrades() {
@@ -74,7 +75,7 @@ export function RecentTrades() {
                       {trade.orderType.toUpperCase()}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-right font-mono">${trade.totalAmount.toFixed(2)}</TableCell>
+                  <TableCell className="text-right font-mono">{formatUSD(trade.totalAmount)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

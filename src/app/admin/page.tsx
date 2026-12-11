@@ -356,6 +356,7 @@ export default function AdminPage() {
         <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
           {!detail ? (
             <div className="space-y-3 pt-8">
+              <SheetTitle className="sr-only">Loading player</SheetTitle>
               <Skeleton className="h-8 w-2/3" />
               <Skeleton className="h-24" />
               <Skeleton className="h-40" />
@@ -380,7 +381,7 @@ export default function AdminPage() {
                 </div>
                 <div className="rounded-lg border p-3">
                   <div className="text-xs text-muted-foreground">Streak</div>
-                  <div className="font-mono font-semibold">{detail.user.loginStreak} days</div>
+                  <div className="font-mono font-semibold">{detail.user.loginStreak} {detail.user.loginStreak === 1 ? 'day' : 'days'}</div>
                 </div>
               </div>
 

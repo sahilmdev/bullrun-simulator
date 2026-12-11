@@ -12,6 +12,7 @@ import { Skeleton } from '../ui/skeleton';
 import { useAssetPrices } from '@/hooks/use-asset-prices';
 import { useSession } from 'next-auth/react';
 import useSWR from 'swr';
+import { formatPrice, formatQuantity } from '@/lib/format';
 
 
 export function HoldingsTable() {
@@ -85,10 +86,9 @@ export function HoldingsTable() {
             className="border-border/30 transition-all duration-200 hover:bg-accent/20 group cursor-pointer"
           >
             <TableCell className="font-bold text-base">{holding.assetSymbol}</TableCell>
-            <TableCell className="number-display font-semibold">{holding.quantity.toLocaleString()}</TableCell>
+            <TableCell className="number-display font-semibold">{formatQuantity(holding.quantity)}</TableCell>
             <TableCell className="text-right number-display font-medium">
-              <span className="text-xs text-muted-foreground/60">$</span>
-              {holding.avgBuyPrice.toFixed(2)}
+              {formatPrice(holding.avgBuyPrice)}
             </TableCell>
             <TableCell className="text-right number-display font-bold text-base">
               <span className="text-xs text-muted-foreground/60">$</span>

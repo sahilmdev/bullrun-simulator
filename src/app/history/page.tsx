@@ -15,6 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { Trade } from '@/lib/types';
 import { format } from 'date-fns';
 import useSWR from 'swr';
+import { formatPrice, formatUSD } from '@/lib/format';
 
 
 export default function HistoryPage() {
@@ -69,8 +70,8 @@ export default function HistoryPage() {
                       </Badge>
                     </TableCell>
                     <TableCell>{trade.quantity}</TableCell>
-                    <TableCell className="text-right font-mono">${trade.price.toFixed(2)}</TableCell>
-                    <TableCell className="text-right font-mono">${trade.totalAmount.toFixed(2)}</TableCell>
+                    <TableCell className="text-right font-mono">{formatPrice(trade.price)}</TableCell>
+                    <TableCell className="text-right font-mono">{formatUSD(trade.totalAmount)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

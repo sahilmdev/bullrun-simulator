@@ -67,7 +67,15 @@ export async function getAIInsightsAction(): Promise<{ insights: any[] } | { err
       : 'User has no current holdings.';
 
     const input: TradingInsightsInput = { marketData, userPortfolio };
-    const result = await getTradingInsights(input);
+    // Gemini returns 503 "high demand" in short bursts: retry once after a pause.
+    let result;
+    try {
+      result = await getTradingInsights(input);
+    } catch (firstError) {
+      if (!/\b(503|429)\b|high demand|overloaded/i.test(String(firstError))) throw firstError;
+      await new Promise((r) => setTimeout(r, 1500));
+      result = await getTradingInsights(input);
+    }
     return { insights: result.insights };
   } catch (error) {
     console.error('Error in getAIInsightsAction:', error);

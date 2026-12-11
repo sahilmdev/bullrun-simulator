@@ -9,6 +9,7 @@ import { StockChart } from '@/components/charts/stock-chart';
 import Link from 'next/link';
 import type { Asset, PriceData } from '@/lib/types';
 import useSWR from 'swr';
+import { formatCompactUSD } from '@/lib/format';
 
 interface WatchlistComparisonProps {
   watchedAssets: Asset[];
@@ -89,7 +90,7 @@ export function WatchlistComparison({ watchedAssets, onClose }: WatchlistCompari
               <div>
                 <p className="text-sm text-muted-foreground">Market Cap</p>
                 <p className="text-lg font-semibold">
-                  ${(asset.marketCap / 1_000_000_000).toFixed(2)}B
+                  {formatCompactUSD(asset.marketCap)}
                 </p>
               </div>
 

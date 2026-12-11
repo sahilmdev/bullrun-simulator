@@ -5,6 +5,7 @@ import { requireOwner, errorResponse, ApiError } from '@/lib/api-auth';
 import { getServerPrice, getCachedQuotes } from '@/lib/market-fetchers';
 import { checkAndAwardBadges } from '@/lib/badges-server';
 import { recordSnapshot } from '@/lib/snapshots';
+import { formatPrice, formatQuantity, formatUSD } from '@/lib/format';
 
 const MAX_QTY = 1e9;
 const EPS = 1e-9;
@@ -57,7 +58,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
         if (orderType === 'buy') {
           if (cash + EPS < totalAmount) {
-            throw new ApiError(400, `Insufficient funds. You have $${cash.toFixed(2)} but need $${totalAmount.toFixed(2)}.`);
+            throw new ApiError(400, `Insufficient funds. You have ${formatUSD(cash)} but need ${formatUSD(totalAmount)}.`);
           }
           cash = Math.max(0, cash - totalAmount);
           if (idx >= 0) {
@@ -113,7 +114,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
                 $each: [{
                   type: 'trade',
                   amount: orderType === 'buy' ? -totalAmount : totalAmount,
-                  description: `${orderType === 'buy' ? 'Bought' : 'Sold'} ${quantity} ${assetSymbol} @ $${price.toFixed(2)}`,
+                  description: `${orderType === 'buy' ? 'Bought' : 'Sold'} ${formatQuantity(quantity)} ${assetSymbol} @ ${formatPrice(price)}`,
                   reference: assetSymbol,
                   balanceAfter: cash,
                   createdAt: new Date(),
@@ -154,7 +155,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       cashBalance: after_.cashBalance,
       holdingQuantity: after_.holdingQuantity,
       newBadges,
-      message: `Successfully ${orderType === 'buy' ? 'bought' : 'sold'} ${quantity} ${assetSymbol} at $${price.toFixed(2)}`,
+      message: `Successfully ${orderType === 'buy' ? 'bought' : 'sold'} ${formatQuantity(quantity)} ${assetSymbol} at ${formatPrice(price)}`,
     });
   } catch (error) {
     return errorResponse(error, 'Failed to execute trade');

@@ -47,6 +47,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { mutate } from 'swr';
 import { showBadgeToasts } from '@/lib/badge-service';
 import useSWR from 'swr';
+import { formatUSD } from '@/lib/format';
 
 
 type Duration = '6H' | '1D' | '1W' | '1M' | '1Y' | '5Y' | 'ALL';
@@ -104,10 +105,13 @@ export default function TradePage() {
     return priceHistory;
   }, [priceHistory, livePrice]);
   
-  const estimatedTotal = (parseFloat(quantity) || 0) * livePrice;
+  const estimatedTotal = Math.max(0, parseFloat(quantity) || 0) * livePrice;
   
   // Calculate price change based on the selected range
   const rangeChangeData = useMemo(() => {
+    if (duration === '1D' && typeof asset?.changePercent === 'number' && asset.changePercent !== 0) {
+      return { percent: asset.changePercent, isPositive: asset.changePercent >= 0 };
+    }
     if (!chartData || chartData.length < 2) {
       return { percent: 0, isPositive: true };
     }
@@ -131,7 +135,7 @@ export default function TradePage() {
       percent: percent,
       isPositive: percent >= 0
     };
-  }, [chartData, livePrice, asset]);
+  }, [chartData, livePrice, asset, duration]);
 
   const isPositiveChange = rangeChangeData.isPositive;
   const changePercent = rangeChangeData.percent;
@@ -176,7 +180,7 @@ export default function TradePage() {
         toast({ 
           variant: 'destructive', 
           title: 'Insufficient Funds', 
-          description: `You have $${userBalance.toFixed(2)} but need $${totalCost.toFixed(2)}.` 
+          description: `You have ${formatUSD(userBalance)} but need ${formatUSD(totalCost)}.` 
         });
         return;
       }
@@ -278,7 +282,7 @@ export default function TradePage() {
         <Badge variant={asset!.type === 'crypto' ? 'secondary' : 'outline'}>
           {asset!.type}
         </Badge>
-        <Button variant="ghost" size="icon" onClick={() => toggleWatchlist(symbol)} title={isWatched ? 'Remove from watchlist' : 'Add to watchlist'}>
+        <Button variant="ghost" size="icon" onClick={() => toggleWatchlist(symbol)} title={isWatched ? 'Remove from watchlist' : 'Add to watchlist'} aria-label={`${isWatched ? 'Remove' : 'Add'} ${symbol} ${isWatched ? 'from' : 'to'} watchlist`} aria-pressed={isWatched}>
           <Star className={cn("h-5 w-5", isWatched ? "fill-yellow-400 text-yellow-500" : "text-muted-foreground")} />
         </Button>
       </div>
@@ -332,14 +336,14 @@ export default function TradePage() {
                 </TabsList>
                 <TabsContent value="buy" className="mt-4 space-y-4">
                    <div className="space-y-2">
-                    <Label htmlFor="quantity-buy">Quantity {asset!.type === 'crypto' && <span className="text-xs text-muted-foreground">(fractional allowed)</span>}</Label>
+                    <Label htmlFor="quantity-buy">Quantity <span className="text-xs text-muted-foreground">(fractional allowed · {formatUSD(userData?.cashBalance ?? 0)} available)</span></Label>
                     <Input 
                       id="quantity-buy" 
                       type="number" 
-                      placeholder={asset!.type === 'crypto' ? '0.0000' : '0'} 
+                      placeholder="0" 
                       value={quantity} 
                       onChange={e => setQuantity(e.target.value)}
-                      step={asset!.type === 'crypto' ? '0.0001' : '1'}
+                      step="any"
                       min="0"
                     />
                   </div>
@@ -354,7 +358,7 @@ export default function TradePage() {
                  <TabsContent value="sell" className="mt-4 space-y-4">
                    <div className="space-y-2">
                     <Label htmlFor="quantity-sell">Quantity <span className="text-xs text-muted-foreground">(you own {ownedQuantity.toLocaleString('en-US', { maximumFractionDigits: 8 })})</span></Label>
-                    <Input id="quantity-sell" type="number" placeholder="0.00" value={quantity} onChange={e => setQuantity(e.target.value)} />
+                    <Input id="quantity-sell" type="number" step="any" min="0" placeholder="0" value={quantity} onChange={e => setQuantity(e.target.value)} />
                   </div>
                   <div className="space-y-2">
                     <Label>Estimated Value</Label>

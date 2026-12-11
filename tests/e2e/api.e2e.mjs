@@ -53,17 +53,18 @@ const ADMIN = { email: `e2e-admin-${ts}@example.test`, password: 'adminpass123' 
 const LOCAL_IPS = new Set(['unknown', '::1', '127.0.0.1', '::ffff:127.0.0.1']);
 const redisUrl = process.env.UPSTASH_REDIS_URL || process.env.UPSTASH_REDIS_REST_URL;
 const redisToken = process.env.UPSTASH_REDIS_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-if (redisUrl && redisToken) {
+async function resetLocalLimits() {
+  if (!redisUrl || !redisToken) return;
   try {
     const redis = new Redis({ url: redisUrl, token: redisToken });
     for (const prefix of ['rl:signup:', 'rl:otp:']) {
-      const keys = [...LOCAL_IPS].map((ip) => prefix + ip);
-      await redis.del(...keys);
+      await redis.del(...[...LOCAL_IPS].map((ip) => prefix + ip));
     }
   } catch (e) {
     console.warn('Could not reset local rate limits:', e.message);
   }
 }
+await resetLocalLimits();
 
 await waitForServer();
 const anon = new Client(), a = new Client(), b = new Client();
@@ -208,19 +209,60 @@ r = await anon.req('/api/cron/warm-cache', { headers: { authorization: `Bearer $
 // --- Password reset brute force
 r = await anon.json('/api/auth/request-reset', 'POST', { email: A.email });
 const otp = r.body?.devOTP; check('Reset code issued', r.status === 200 && /^\d{6}$/.test(otp || ''));
-r = await anon.json('/api/auth/request-reset', 'POST', { email: A.email }); check('Second reset within 60s throttled', r.status === 429);
+r = await anon.json('/api/auth/request-reset', 'POST', { email: A.email });
+check('Second reset within 60s: generic answer, no new code', r.status === 200 && !r.body?.devOTP);
+r = await anon.json('/api/auth/request-reset', 'POST', { email: `nobody-${ts}@example.test` });
+check('Unknown email gets the same answer', r.status === 200 && !r.body?.devOTP);
 for (let i = 0; i < 5; i++) await anon.json('/api/auth/verify-otp', 'POST', { email: A.email, otp: otp === '000000' ? '111111' : '000000' });
 r = await anon.json('/api/auth/reset-password', 'POST', { email: A.email, otp, password: 'newpass123' });
 check('Correct code is dead after 5 wrong guesses', r.status === 400, r.body?.error);
+
+await resetLocalLimits();
+// Parallel guessing can't beat the 5-attempt limit (fresh account C).
+const C = { email: `e2e-c-${ts}@example.test`, password: 'testpass123', fullName: 'E2E C' };
+r = await anon.json('/api/auth/signup', 'POST', C); check('Signup user C', r.status === 201, r.body?.error);
+r = await anon.json('/api/auth/request-reset', 'POST', { email: C.email });
+const otpB = r.body?.devOTP;
+await Promise.all(Array.from({ length: 15 }, (_, i) =>
+  anon.json('/api/auth/verify-otp', 'POST', { email: C.email, otp: String((Number(otpB) + 1 + i) % 1000000).padStart(6, '0') })));
+r = await anon.json('/api/auth/verify-otp', 'POST', { email: C.email, otp: otpB });
+check('15 parallel wrong guesses lock the code', r.status === 400, `status ${r.status}`);
+
+// Input validation added after QA.
+r = await anon.req('/api/price-history?symbol=AAPL&range=FOO'); check('Unknown chart range -> 400', r.status === 400);
+r = await anon.req('/api/market/quote/XXX'); check('Legacy quote route rejects unknown symbols', r.status === 400);
+r = await anon.req('/api/market/quote/MATIC'); check('MATIC quote matches the shared price', r.status === 200 && Math.abs(r.body.price - livePrices.MATIC) / livePrices.MATIC < 0.05, `${r.body?.price} vs ${livePrices.MATIC}`);
+r = await anon.req('/api/price-history?symbol=MATIC&range=1D'); check('MATIC 1D chart has data', Array.isArray(r.body) && r.body.length > 50, `${r.body?.length} pts`);
+r = await anon.req('/api/price-history?symbol=UNI&range=1W'); check('UNI 1W chart has data', Array.isArray(r.body) && r.body.length > 50, `${r.body?.length} pts`);
+r = await a.req('/api/users/%25'); check('Malformed user id -> 400 (not 500)', r.status === 400, `status ${r.status}`);
+r = await a.req(`/api/users/${aId}/portfolio-history?range=bogus`); check('Unknown portfolio range -> 400', r.status === 400);
+r = await a.json(`/api/users/${aId}/execute-trade`, 'POST', { assetSymbol: 'BTC', quantity: [0.001], orderType: 'buy' }); check('Array quantity rejected', r.status === 400);
+r = await a.json(`/api/users/${aId}/execute-trade`, 'POST', { assetSymbol: 'BTC', quantity: '0.001', orderType: 'buy' }); check('String quantity rejected', r.status === 400);
+r = await a.json(`/api/users/${aId}/add-funds`, 'POST', { amount: 0.004 }); check('Sub-cent deposit rejected', r.status === 400);
+r = await a.req('/signup'); check('Signed-in user visiting /signup is sent away', r.status === 307);
 
 // --- AI insights (server action via route)
 r = await anon.req('/api/ai-insights-action', { method: 'POST' }); check('AI insights requires login', r.body?.error?.includes('Authentication'));
 t0 = Date.now(); r = await a.req('/api/ai-insights-action', { method: 'POST' });
 check('AI insights returns results for user', Array.isArray(r.body?.insights), `${Date.now() - t0}ms ${r.body?.error || (r.body?.insights?.length + ' insights')}`);
 
+// --- Session revocation (sessions are re-checked against the DB every 60 s)
+console.log('Waiting 62 s for the session re-check window...');
+await new Promise((res) => setTimeout(res, 62_000));
+r = await b.req(`/api/users/${sb.user.id}`); check('Deleted user\'s old session is rejected', r.status === 401, `status ${r.status}`);
+r = await b.req('/api/auth/session'); check('Deleted user\'s session has no identity', !r.body?.user);
+r = await b.req('/portfolio'); check('Deleted user is sent to /login', r.status === 307 && String(r.headers.get('location')).includes('/login'));
+await resetLocalLimits();
+r = await anon.json('/api/auth/request-reset', 'POST', { email: A.email });
+r = await anon.json('/api/auth/reset-password', 'POST', { email: A.email, otp: r.body?.devOTP, password: 'brandnew123' });
+check('Password reset succeeds', r.status === 200, r.body?.error);
+r = await a.req(`/api/users/${aId}`); check('Sessions from before the password reset stop working', r.status === 401, `status ${r.status}`);
+const a2 = new Client(); const sa2 = await a2.login(A.email, 'brandnew123');
+check('New password works', sa2?.user?.email === A.email);
+
 // --- Cleanup
 await mongoose.connect(process.env.MONGODB_URI);
-const users = await mongoose.connection.db.collection('users').find({ email: /^e2e-(a|b|admin)-\d+@example\.test$/ }).toArray();
+const users = await mongoose.connection.db.collection('users').find({ email: /^e2e-(a|b|c|admin)-\d+@example\.test$/ }).toArray();
 const ids = users.map(x => x._id.toString());
 for (const col of ['trades', 'portfolios', 'portfoliosnapshots', 'watchlists']) {
   await mongoose.connection.db.collection(col).deleteMany({ userId: { $in: ids } });

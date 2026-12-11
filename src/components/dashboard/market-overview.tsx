@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { useAssetPrices } from '@/hooks/use-asset-prices';
 import { Skeleton } from '../ui/skeleton';
 import { useMemo } from 'react';
+import { formatCompactUSD } from '@/lib/format';
 
 type AssetTypeFilter = 'all' | 'stock' | 'crypto';
 
@@ -68,7 +69,17 @@ export function MarketOverview({ filter = 'all' }: MarketOverviewProps) {
             <TableRow
               key={asset.symbol}
               onClick={() => handleRowClick(asset.symbol)}
-              className="border-border/30 transition-all duration-300 hover:bg-gradient-to-r hover:from-primary/10 hover:via-purple-500/5 hover:to-transparent group cursor-pointer hover:scale-[1.01] hover:shadow-lg"
+              // Keyboard users can Tab to a row and press Enter/Space to open it.
+              tabIndex={0}
+              role="link"
+              aria-label={`Open ${asset.name} (${asset.symbol})`}
+              onKeyDown={(e) => {
+                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  handleRowClick(asset.symbol);
+                }
+              }}
+              className="border-border/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-all duration-300 hover:bg-gradient-to-r hover:from-primary/10 hover:via-purple-500/5 hover:to-transparent group cursor-pointer hover:scale-[1.01] hover:shadow-lg"
               style={{ animationDelay: `${index * 0.05}s` }}
             >
               <TableCell onClick={(e) => { e.stopPropagation(); toggleWatchlist(asset.symbol); }}>
@@ -77,6 +88,8 @@ export function MarketOverview({ filter = 'all' }: MarketOverviewProps) {
                   size="icon"
                   className="h-8 w-8 hover:scale-125 hover:rotate-12 transition-all duration-300"
                   title={isWatched ? 'Remove from watchlist' : 'Add to watchlist'}
+                  aria-label={`${isWatched ? 'Remove' : 'Add'} ${asset.symbol} ${isWatched ? 'from' : 'to'} watchlist`}
+                  aria-pressed={isWatched}
                 >
                   <Star className={cn("h-4 w-4 transition-all duration-300", isWatched ? "fill-yellow-400 text-yellow-500 scale-110 animate-glow-pulse" : "text-muted-foreground group-hover:text-yellow-400")} />
                 </Button>
@@ -103,7 +116,7 @@ export function MarketOverview({ filter = 'all' }: MarketOverviewProps) {
                 </div>
               </TableCell>
               <TableCell className="text-right text-muted-foreground/80 font-medium number-display">
-                ${((asset.marketCap || 0) / 1_000_000_000).toFixed(2)}B
+                {formatCompactUSD(asset.marketCap)}
               </TableCell>
             </TableRow>
           )

@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils';
 import { useAssetPrices } from '@/hooks/use-asset-prices';
 import { useSession } from 'next-auth/react';
 import useSWR from 'swr';
+import { formatPrice } from '@/lib/format';
 
 
 export function Watchlist() {
@@ -78,7 +79,7 @@ export function Watchlist() {
                                 </div>
                             </div>
                             <div className='text-right'>
-                                <div className='font-mono text-sm font-medium'>${price.toFixed(2)}</div>
+                                <div className='font-mono text-sm font-medium'>{formatPrice(price)}</div>
                                 <div className={cn("text-xs font-mono flex items-center justify-end gap-1", changePercent >= 0 ? 'text-green-600' : 'text-red-600')}>
                                     {changePercent >= 0 ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
                                     {changePercent.toFixed(2)}%
