@@ -15,7 +15,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { CreditCard, TrendingUp, TrendingDown, Gift, Calendar, ArrowRight } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 
-const fetcher = (url: string) => fetch(url).then(r => r.json());
 
 interface BalanceTransaction {
   type: 'initial' | 'trade' | 'achievement' | 'daily-bonus' | 'manual-add';
@@ -34,12 +33,11 @@ interface BalanceHistoryResponse {
   transactions: BalanceTransaction[];
 }
 
-export function ViewBalanceDialog({ userEmail }: { userEmail: string }) {
+export function ViewBalanceDialog({ userId }: { userId: string }) {
   const [isOpen, setIsOpen] = useState(false);
 
   const { data: balanceData, isLoading } = useSWR<BalanceHistoryResponse>(
-    isOpen ? `/api/users/${userEmail}/balance-history` : null,
-    fetcher
+    isOpen ? `/api/users/${userId}/balance-history` : null
   );
 
   const getTransactionIcon = (type: string, amount: number) => {

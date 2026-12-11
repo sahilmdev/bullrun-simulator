@@ -13,7 +13,7 @@ export async function GET(
   const symbol = rawSymbol.toUpperCase();
   const cacheKey = CACHE_KEYS.quotePrefix(symbol);
 
-  const cached = await redis.get(cacheKey);
+  const cached = await redis.get(cacheKey).catch(() => null);
   if (cached) return NextResponse.json(cached);
 
   await connectToDatabase();
@@ -72,6 +72,6 @@ export async function GET(
     };
   }
 
-  await redis.set(cacheKey, quoteData, { ex: CACHE_TTL.singleQuote });
+  await redis.set(cacheKey, quoteData, { ex: CACHE_TTL.singleQuote }).catch(() => {});
   return NextResponse.json(quoteData);
 }

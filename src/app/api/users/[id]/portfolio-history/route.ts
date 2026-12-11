@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import connectToDatabase from '@/lib/mongodb';
+import { requireOwner, errorResponse } from '@/lib/api-auth';
 import { PortfolioSnapshotModel } from '@/lib/models/schemas';
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { id: userId } = await params;
   const range = req.nextUrl.searchParams.get('range') || '1W';
 
   try {
-    await connectToDatabase();
+    const { id } = await params;
+    const userId = (await requireOwner(id))._id.toString();
 
     let startDate = new Date();
     switch (range) {
@@ -36,8 +36,7 @@ export async function GET(
     }));
 
     return NextResponse.json({ data });
-  } catch (error: any) {
-    console.error('Fetch portfolio history failed:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return errorResponse(error, 'Fetch portfolio history failed');
   }
 }

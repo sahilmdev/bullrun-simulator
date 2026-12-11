@@ -4,47 +4,7 @@
  * No rate limits, no authentication needed
  */
 
-// Map our symbols to Yahoo Finance symbols
-const YAHOO_SYMBOL_MAP: Record<string, string> = {
-  // Stocks - use as-is
-  AAPL: 'AAPL',
-  GOOGL: 'GOOGL',
-  MSFT: 'MSFT',
-  TSLA: 'TSLA',
-  AMZN: 'AMZN',
-  NVDA: 'NVDA',
-  META: 'META',
-  JPM: 'JPM',
-  V: 'V',
-  JNJ: 'JNJ',
-  WMT: 'WMT',
-  PG: 'PG',
-  UNH: 'UNH',
-  HD: 'HD',
-  MA: 'MA',
-  INTC: 'INTC',
-  CRM: 'CRM',
-  IBM: 'IBM',
-  BA: 'BA',
-  GE: 'GE',
-  KO: 'KO',
-  PEP: 'PEP',
-  MCD: 'MCD',
-  NFLX: 'NFLX',
-  AMD: 'AMD',
-  
-  // Crypto - add -USD suffix for Yahoo Finance
-  BTC: 'BTC-USD',
-  ETH: 'ETH-USD',
-  SOL: 'SOL-USD',
-  XRP: 'XRP-USD',
-  ADA: 'ADA-USD',
-  DOGE: 'DOGE-USD',
-  MATIC: 'MATIC-USD',
-  AVAX: 'AVAX-USD',
-  LINK: 'LINK-USD',
-  UNI: 'UNI-USD',
-};
+import { YAHOO_SYMBOL_MAP, fromYahooSymbol } from './symbols';
 
 interface YahooFinanceHistoryPoint {
   timestamp: number;
@@ -75,8 +35,6 @@ export async function fetchHistoricalData(
     const YahooFinance = await import('yahoo-finance2').then(m => m.default);
     const yf = new YahooFinance({ suppressNotices: ['ripHistorical', 'yahooSurvey'] });
 
-    console.log(`  Fetching ${symbol} (${yahooSymbol}) from Yahoo Finance at ${interval} interval...`);
-
     // Use chart() instead of historical() - more reliable and avoids null value errors
     const result = await yf.chart(yahooSymbol, {
       period1: new Date(fromDate),
@@ -96,8 +54,6 @@ export async function fetchHistoricalData(
         timestamp: new Date(q.date).getTime(),
         price: q.close,
       }));
-
-    console.log(`  ✅ ${symbol}: ${history.length} price points fetched`);
 
     return history;
   } catch (error) {
@@ -156,4 +112,41 @@ export async function testYahooFinanceConnection(): Promise<boolean> {
     console.error('❌ Yahoo Finance test failed:', error);
     return false;
   }
+}
+
+export interface LiveQuote {
+  price: number;
+  change: number;
+  changePercent: number;
+  marketCap?: number;
+}
+
+let yfInstance: any = null;
+async function getYahoo() {
+  if (!yfInstance) {
+    const YahooFinance = await import('yahoo-finance2').then(m => m.default);
+    yfInstance = new YahooFinance({ suppressNotices: ['ripHistorical', 'yahooSurvey'] });
+  }
+  return yfInstance;
+}
+
+/** One batched Yahoo call for many of our symbols. Unknown symbols are skipped. */
+export async function fetchYahooQuotes(symbols: string[]): Promise<Record<string, LiveQuote>> {
+  const yahooSymbols = symbols.map(s => YAHOO_SYMBOL_MAP[s.toUpperCase()]).filter(Boolean);
+  if (yahooSymbols.length === 0) return {};
+  const yf = await getYahoo();
+  const quotes = await yf.quote(yahooSymbols, {}, { validateResult: false });
+  const results: Record<string, LiveQuote> = {};
+  for (const q of Array.isArray(quotes) ? quotes : [quotes]) {
+    const ours = fromYahooSymbol(q?.symbol);
+    if (ours && typeof q.regularMarketPrice === 'number' && q.regularMarketPrice > 0) {
+      results[ours] = {
+        price: q.regularMarketPrice,
+        change: q.regularMarketChange || 0,
+        changePercent: q.regularMarketChangePercent || 0,
+        marketCap: q.marketCap || undefined,
+      };
+    }
+  }
+  return results;
 }

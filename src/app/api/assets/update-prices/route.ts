@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import { AssetModel, PriceHistoryModel } from '@/lib/models/schemas';
+import { isCronAuthorized } from '@/lib/api-auth';
 
 export async function POST(request: NextRequest) {
+  if (!isCronAuthorized(request)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     await connectToDatabase();
     
@@ -15,7 +19,8 @@ export async function POST(request: NextRequest) {
     const timestamp = Date.now();
 
     // Batch update assets using updateMany instead of individual updateOne calls
-    const bulkOps = Object.entries(prices).map(([symbol, price]) => ({
+    const valid = Object.entries(prices).filter(([s, p]) => typeof s === 'string' && typeof p === 'number' && Number.isFinite(p) && p > 0);
+    const bulkOps = valid.map(([symbol, price]) => ({
       updateOne: {
         filter: { symbol },
         update: { $set: { price: price as number } }
@@ -23,7 +28,7 @@ export async function POST(request: NextRequest) {
     }));
 
     // Save to price history collection
-    const historyEntries = Object.entries(prices).map(([symbol, price]) => ({
+    const historyEntries = valid.map(([symbol, price]) => ({
       symbol,
       timestamp,
       price: price as number,
@@ -35,7 +40,7 @@ export async function POST(request: NextRequest) {
       PriceHistoryModel.insertMany(historyEntries, { ordered: false })
     ]);
 
-    return NextResponse.json({ success: true, updated: Object.keys(prices).length });
+    return NextResponse.json({ success: true, updated: valid.length });
   } catch (error) {
     console.error('Error updating asset prices:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });

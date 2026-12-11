@@ -1,149 +1,72 @@
-
 'use server';
-import {
-  getTradingInsights,
-  type TradingInsightsInput,
-} from '@/ai/flows/ai-trading-insights';
+import { getTradingInsights, type TradingInsightsInput } from '@/ai/flows/ai-trading-insights';
 import { getServerSession } from 'next-auth';
+import { authOptions } from './auth.config';
 import connectToDatabase from './mongodb';
-import { AssetModel, UserModel } from './models/schemas';
-import type { Asset } from './types';
+import { AssetModel, PortfolioModel, UserModel } from './models/schemas';
+import { fetchYahooQuotes, type LiveQuote } from './yahoofinance';
+import { getCachedQuotes } from './market-fetchers';
+import { rateLimit } from './rate-limit';
 
-async function getAuthenticatedUser() {
+async function getLiveQuotes(symbols: string[]): Promise<Record<string, LiveQuote>> {
   try {
-    const session = await getServerSession();
-    if (!session?.user?.email) return null;
-    return session.user;
-  } catch (error) {
-    console.error('Error getting session:', error);
-    return null;
+    const cached = await getCachedQuotes();
+    if (cached && symbols.every((s) => cached[s])) return cached;
+  } catch {}
+  try {
+    return await fetchYahooQuotes(symbols);
+  } catch (e) {
+    console.error('Live quotes for AI failed:', e);
+    return {};
   }
 }
 
-async function getUserPortfolio(userEmail: string) {
-  try {
-    await connectToDatabase();
-    const user = await UserModel.findOne({ email: userEmail }).lean();
-    if (!user) return [];
-    
-    // Fetch the user's portfolio
-    const portfolioResponse = await fetch(`${process.env.NEXTAUTH_URL}/api/users/${userEmail}/portfolio`);
-    if (!portfolioResponse.ok) return [];
-    
-    const portfolio = await portfolioResponse.json();
-    return portfolio.holdings || [];
-  } catch(error) {
-    console.error("Error fetching user portfolio:", error);
-    return [];
-  }
-}
-
-async function getMarketData(): Promise<Asset[]> {
-  try {
-    await connectToDatabase();
-    const assets = await AssetModel.find({}).lean();
-    if (!assets || assets.length === 0) return [];
-    
-    // FETCH REAL-TIME PRICES: Ensure the AI gets the latest market prices, not stale DB values
-    const symbols = assets.map(a => a.symbol);
-    
-    // We can't call our own API route from a server action easily without full URL,
-    // so we call the logic directly or use the same library.
-    const YahooFinance = await import('yahoo-finance2').then(m => m.default);
-    const yf = new YahooFinance({ suppressNotices: ['ripHistorical', 'yahooSurvey'] });
-    
-    // Map our symbols to Yahoo symbols (same logic as in our API route)
-    const YAHOO_SYMBOL_MAP: Record<string, string> = {
-      AAPL: 'AAPL', GOOGL: 'GOOGL', MSFT: 'MSFT', TSLA: 'TSLA', AMZN: 'AMZN',
-      NVDA: 'NVDA', META: 'META', JPM: 'JPM', V: 'V', JNJ: 'JNJ',
-      WMT: 'WMT', PG: 'PG', UNH: 'UNH', HD: 'HD', MA: 'MA',
-      INTC: 'INTC', CRM: 'CRM', IBM: 'IBM', BA: 'BA', GE: 'GE',
-      KO: 'KO', PEP: 'PEP', MCD: 'MCD', NFLX: 'NFLX', AMD: 'AMD',
-      BTC: 'BTC-USD', ETH: 'ETH-USD', SOL: 'SOL-USD', XRP: 'XRP-USD',
-      ADA: 'ADA-USD', DOGE: 'DOGE-USD', MATIC: 'MATIC-USD',
-      AVAX: 'AVAX-USD', LINK: 'LINK-USD', UNI: 'UNI-USD'
-    };
-
-    const yahooSymbols = symbols.map(s => YAHOO_SYMBOL_MAP[s]).filter(Boolean);
-    const quotes = await yf.quote(yahooSymbols);
-    const quotesArray = Array.isArray(quotes) ? quotes : [quotes];
-    
-    const realTimePrices: Record<string, { price: number, change: number, percent: number }> = {};
-    quotesArray.forEach((q: any) => {
-      const originalSymbol = Object.keys(YAHOO_SYMBOL_MAP).find(key => YAHOO_SYMBOL_MAP[key] === q.symbol);
-      if (originalSymbol) {
-        realTimePrices[originalSymbol] = {
-          price: q.regularMarketPrice,
-          change: q.regularMarketChange || 0,
-          percent: q.regularMarketChangePercent || 0
-        };
-      }
-    });
-
-    return assets.map(asset => {
-      const rt = realTimePrices[asset.symbol];
-      const currentPrice = rt ? rt.price : asset.price;
-      const change = rt ? rt.change : asset.change;
-      const changePercent = rt ? rt.percent : asset.changePercent;
-
-      return {
-        name: asset.name,
-        symbol: asset.symbol,
-        type: asset.type,
-        price: currentPrice,
-        marketCap: asset.marketCap,
-        change: change,
-        changePercent: changePercent,
-        initialPrice: asset.initialPrice || asset.price,
-        coingeckoId: asset.coingeckoId,
-      };
-    }) as unknown as Asset[];
-  } catch (error) {
-    console.error("Error fetching market data for AI:", error);
-    return [];
-  }
-}
-
-// This is a server-action that can be called from client components.
+// Server action called from the dashboard's AI Insights card.
 export async function getAIInsightsAction(): Promise<{ insights: any[] } | { error: string }> {
   try {
-    const user = await getAuthenticatedUser();
-    if (!user?.email) {
-      return { error: 'Authentication required to get personalized insights.' };
+    const session = await getServerSession(authOptions);
+    const email = session?.user?.email;
+    if (!email) return { error: 'Authentication required to get personalized insights.' };
+
+    // LLM calls cost money: cap at 10 per user per hour.
+    if (!(await rateLimit(`ai:${email}`, 10, 3600))) {
+      return { error: 'You have reached the hourly limit for AI insights. Please try again later.' };
     }
 
-    const marketData = await getMarketData();
-    if (marketData.length === 0) {
-      return { error: 'Could not retrieve market data.' };
-    }
+    await connectToDatabase();
+    const user = await UserModel.findOne({ email }, { _id: 1 }).lean();
+    if (!user) return { error: 'User not found.' };
 
-    const marketDataString = marketData
-      .map(
-        (asset) =>
-          `${asset.name} (${asset.symbol}): Price $${asset.price.toFixed(2)}, 24h Change: ${asset.changePercent?.toFixed(2)}%, Market Cap: $${(asset.marketCap / 1e9).toFixed(2)}B`
-      )
+    const [assets, portfolio] = await Promise.all([
+      AssetModel.find({}).lean(),
+      PortfolioModel.findOne({ userId: user._id.toString(), mode: 'simulated' }).lean(),
+    ]);
+    if (assets.length === 0) return { error: 'Could not retrieve market data.' };
+
+    const quotes = await getLiveQuotes(assets.map((a) => a.symbol));
+
+    const marketData = assets
+      .map((a) => {
+        const q = quotes[a.symbol];
+        const price = q?.price ?? a.price;
+        const pct = q?.changePercent ?? a.changePercent ?? 0;
+        return `${a.name} (${a.symbol}): Price $${price.toFixed(2)}, 24h Change: ${pct.toFixed(2)}%, Market Cap: $${(a.marketCap / 1e9).toFixed(2)}B`;
+      })
       .join('\n');
 
-    const userPortfolio = await getUserPortfolio(user.email);
-
-    const userPortfolioString = userPortfolio.length > 0 
-      ? userPortfolio
-          .map(
-            (holding: { quantity: number; assetSymbol: string; avgBuyPrice: number; currentPrice?: number; profitLoss?: number; profitLossPercentage?: number }) => {
-              const currentPrice = holding.currentPrice || 0;
-              const pl = holding.profitLoss || 0;
-              const plPercent = holding.profitLossPercentage || 0;
-              return `${holding.quantity} of ${holding.assetSymbol} (Avg: $${holding.avgBuyPrice.toFixed(2)}, Current: $${currentPrice.toFixed(2)}, P/L: $${pl.toFixed(2)} / ${plPercent.toFixed(2)}%)`;
-            }
-          )
+    const holdings = portfolio?.holdings || [];
+    const userPortfolio = holdings.length
+      ? holdings
+          .map((h) => {
+            const current = quotes[h.assetSymbol]?.price ?? h.avgBuyPrice;
+            const pl = (current - h.avgBuyPrice) * h.quantity;
+            const plPct = h.avgBuyPrice > 0 ? ((current - h.avgBuyPrice) / h.avgBuyPrice) * 100 : 0;
+            return `${h.quantity} of ${h.assetSymbol} (Avg: $${h.avgBuyPrice.toFixed(2)}, Current: $${current.toFixed(2)}, P/L: $${pl.toFixed(2)} / ${plPct.toFixed(2)}%)`;
+          })
           .join('\n')
       : 'User has no current holdings.';
 
-    const input: TradingInsightsInput = {
-      marketData: marketDataString,
-      userPortfolio: userPortfolioString,
-    };
-
+    const input: TradingInsightsInput = { marketData, userPortfolio };
     const result = await getTradingInsights(input);
     return { insights: result.insights };
   } catch (error) {

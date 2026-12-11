@@ -28,6 +28,8 @@ export type User = {
   resetPasswordExpires?: Date;
   resetOTP?: string;
   resetOTPExpires?: Date;
+  resetOTPAttempts?: number;
+  resetOTPRequestedAt?: Date;
   createdAt?: Date;
   updatedAt?: Date;
 };

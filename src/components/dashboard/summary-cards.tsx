@@ -21,7 +21,6 @@ import {
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 
-const fetcher = (url: string) => fetch(url).then(r => r.json());
 
 export function SummaryCards() {
   const { data: session } = useSession();
@@ -33,18 +32,15 @@ export function SummaryCards() {
   const [isAddingFunds, setIsAddingFunds] = useState(false);
 
   const { data: userData, isLoading: isUserLoading } = useSWR(
-    session?.user?.email ? `/api/users/${session.user.email}` : null,
-    fetcher
+    session?.user?.id ? `/api/users/${session.user.id}` : null
   );
 
   const { data: portfolioData, isLoading: isPortfolioLoading } = useSWR(
-    session?.user?.id ? `/api/users/${session.user.id}/portfolio` : null,
-    fetcher
+    session?.user?.id ? `/api/users/${session.user.id}/portfolio` : null
   );
 
   const { data: bonusData } = useSWR(
     session?.user?.id ? `/api/users/${session.user.id}/claim-daily-bonus` : null,
-    fetcher,
     { refreshInterval: 60000 } // Check every minute
   );
 
@@ -53,7 +49,7 @@ export function SummaryCards() {
 
     setIsClaimingBonus(true);
     try {
-      const response = await fetch(`/api/users/${session.user.email}/claim-daily-bonus`, {
+      const response = await fetch(`/api/users/${session.user.id}/claim-daily-bonus`, {
         method: 'POST',
       });
 
@@ -78,7 +74,7 @@ export function SummaryCards() {
         );
         
         // Also revalidate user data
-        mutate(session?.user?.email ? `/api/users/${session.user.email}` : null);
+        mutate(session?.user?.id ? `/api/users/${session.user.id}` : null);
       } else {
         toast({
           variant: 'destructive',
@@ -121,7 +117,7 @@ export function SummaryCards() {
 
     setIsAddingFunds(true);
     try {
-      const response = await fetch(`/api/users/${session.user.email}/add-funds`, {
+      const response = await fetch(`/api/users/${session.user.id}/add-funds`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ amount }),
@@ -135,7 +131,7 @@ export function SummaryCards() {
       const data = await response.json();
       
       // Revalidate user data
-      mutate(`/api/users/${session.user.email}`);
+      mutate(`/api/users/${session.user.id}`);
 
       toast({
         title: 'Funds Added Successfully',
@@ -155,33 +151,35 @@ export function SummaryCards() {
     }
   };
 
+  const cashBalance: number = userData?.cashBalance || 0;
+
+  // Portfolio value = cash + market value of holdings (a new user with only cash
+  // used to see $0.00 here).
   const { portfolioValue, totalCost, totalPL, totalPLPercent } = useMemo(() => {
     const holdings = portfolioData?.holdings || [];
     if (holdings.length === 0 || assets.length === 0) {
-        return { portfolioValue: 0, totalCost: 0, totalPL: 0, totalPLPercent: 0 };
+        return { portfolioValue: cashBalance, totalCost: 0, totalPL: 0, totalPLPercent: 0 };
     }
 
     let currentPortfolioValue = 0;
     let currentTotalCost = 0;
 
     holdings.forEach((holding: { assetSymbol: string; quantity: number; avgBuyPrice: number }) => {
-      const asset = assets.find(a => a.symbol === holding.assetSymbol);
-      if (asset && asset.price) {
-        currentPortfolioValue += holding.quantity * asset.price;
-        currentTotalCost += holding.quantity * holding.avgBuyPrice;
-      }
+      const price = assets.find(a => a.symbol === holding.assetSymbol)?.price || holding.avgBuyPrice;
+      currentPortfolioValue += holding.quantity * price;
+      currentTotalCost += holding.quantity * holding.avgBuyPrice;
     });
     
     const pl = currentPortfolioValue - currentTotalCost;
     const plPercent = currentTotalCost > 0 ? (pl / currentTotalCost) * 100 : 0;
 
     return { 
-        portfolioValue: currentPortfolioValue, 
+        portfolioValue: cashBalance + currentPortfolioValue,
         totalCost: currentTotalCost, 
         totalPL: pl, 
         totalPLPercent: plPercent 
     };
-  }, [portfolioData, assets]);
+  }, [portfolioData, assets, cashBalance]);
 
   if (isUserLoading || isPortfolioLoading || areAssetsLoading) {
       return (
@@ -215,7 +213,7 @@ export function SummaryCards() {
     },
     {
       title: 'Simulated Cash Balance',
-      value: userData?.cashBalance || 0,
+      value: cashBalance,
       icon: <Wallet className="h-4 w-4 text-muted-foreground" />,
       isCurrency: true,
       showAddFunds: true,

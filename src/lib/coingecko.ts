@@ -52,10 +52,7 @@ export async function fetchCryptoHistory(
     // Use market_chart endpoint - free tier supports this without auth
     // This gives us historical data for the past N days
     const url = `${COINGECKO_BASE_URL}/coins/${coinId}/market_chart?` +
-      `vs_currency=usd&days=${daysCount}`;
-
-    console.log(`  Fetching ${symbol} (${coinId}) from CoinGecko (${daysCount} days)...`);
-
+      `vs_currency=usd&days=${daysCount}`;
     const response = await fetch(url);
     
     if (!response.ok) {
@@ -78,10 +75,7 @@ export async function fetchCryptoHistory(
       .map((p: [number, number]) => ({
         timestamp: p[0],
         price: p[1],
-      }));
-
-    console.log(`  ✅ ${symbol}: ${history.length} price points fetched`);
-
+      }));
     return history;
   } catch (error) {
     console.error(`  ❌ Error fetching ${symbol}:`, error);

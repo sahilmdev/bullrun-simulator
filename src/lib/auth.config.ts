@@ -3,6 +3,7 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 import { compare } from 'bcryptjs';
 import connectToDatabase from '@/lib/mongodb';
 import { UserModel } from '@/lib/models/schemas';
+import { rateLimit } from '@/lib/rate-limit';
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -18,9 +19,14 @@ export const authOptions: NextAuthOptions = {
             return null;
           }
 
+          const email = credentials.email.toLowerCase().trim();
+          // 10 attempts per 15 min per account blocks password guessing
+          if (!(await rateLimit('login:' + email, 10, 900))) {
+            return null;
+          }
+
           await connectToDatabase();
-          
-          const user = await UserModel.findOne({ email: credentials.email });
+          const user = await UserModel.findOne({ email });
           
           if (!user) {
             return null;
@@ -40,6 +46,7 @@ export const authOptions: NextAuthOptions = {
           
           return userObject;
         } catch (error) {
+          console.error('Login error:', error);
           return null;
         }
       },

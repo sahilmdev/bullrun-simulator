@@ -33,7 +33,6 @@ import {
 } from '@/components/ui/dialog';
 import { checkAndAwardBadges } from '@/lib/badge-service';
 
-const fetcher = (url: string) => fetch(url).then(r => r.json());
 
 export default function ProfilePage() {
   const { data: session, status } = useSession();
@@ -42,8 +41,7 @@ export default function ProfilePage() {
   const router = useRouter();
 
   const { data: userData, isLoading: isUserDataLoading, mutate } = useSWR(
-    session?.user?.email ? `/api/users/${session.user.email}` : null,
-    fetcher
+    session?.user?.id ? `/api/users/${session.user.id}` : null
   );
 
   const [name, setName] = useState('');
@@ -68,19 +66,10 @@ export default function ProfilePage() {
   // Check and award badges retroactively when profile loads (only once)
   useEffect(() => {
     if (session?.user?.email && userData && !badgeCheckComplete) {
-      console.log('[PROFILE] Running retroactive badge check...');
       setBadgeCheckComplete(true);
-      
-      // Run badge check and refresh data if any badges were awarded
       checkAndAwardBadges(session.user.email, toast)
         .then((newBadges) => {
-          console.log('[PROFILE] Badge check complete, new badges:', newBadges);
-          if (newBadges.length > 0) {
-            // Refresh user data to show new badges
-            setTimeout(() => {
-              mutate();
-            }, 500);
-          }
+          if (newBadges.length > 0) mutate();
         })
         .catch(error => {
           console.error('[PROFILE] Error checking badges:', error);
@@ -127,20 +116,22 @@ export default function ProfilePage() {
 
     setIsSaving(true);
     try {
-      let avatarUrl = userData?.avatar;
+      let avatarUrl: string | undefined;
 
-      // Upload image if one was selected
+      // Only send the avatar when a new image was picked. Shrink it to a 256px
+      // JPEG first so the stored data URL stays small (server caps it at ~200 KB).
       if (imageFile) {
         setIsUploadingImage(true);
-        const reader = new FileReader();
-        const base64Promise = new Promise<string>((resolve) => {
-          reader.onloadend = () => resolve(reader.result as string);
-          reader.readAsDataURL(imageFile);
-        });
-        avatarUrl = await base64Promise;
+        const bitmap = await createImageBitmap(imageFile);
+        const scale = Math.min(1, 256 / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+        canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        avatarUrl = canvas.toDataURL('image/jpeg', 0.85);
       }
 
-      const response = await fetch(`/api/users/${session.user.email}`, {
+      const response = await fetch(`/api/users/${session.user.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
@@ -149,7 +140,10 @@ export default function ProfilePage() {
         }),
       });
 
-      if (!response.ok) throw new Error('Update failed');
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        throw new Error(err.error || 'Update failed');
+      }
 
       await mutate(); // Revalidate user data
       setImageFile(null);
@@ -222,7 +216,7 @@ export default function ProfilePage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Profile</h1>
-        <ViewBalanceDialog userEmail={session?.user?.email || ''} />
+        <ViewBalanceDialog userId={session?.user?.id || ''} />
       </div>
       <Card>
         <CardHeader>

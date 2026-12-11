@@ -1,8 +1,8 @@
 
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
-import { useParams, useRouter, notFound } from 'next/navigation';
+import { useState, useMemo } from 'react';
+import { useParams, notFound } from 'next/navigation';
 import {
   Card,
   CardContent,
@@ -20,7 +20,10 @@ import {
   TabsTrigger,
   TabsList,
 } from '@/components/ui/tabs';
-import { StockChart } from '@/components/charts/stock-chart';
+import dynamic from 'next/dynamic';
+
+// lightweight-charts touches window; load it client-side, after the page shell.
+const StockChart = dynamic(() => import('@/components/charts/stock-chart').then((m) => m.StockChart), { ssr: false, loading: () => <div className='h-96 w-full animate-pulse rounded-md bg-muted' /> });
 import type { Asset, PriceData } from '@/lib/types';
 import { ArrowLeft, Star } from 'lucide-react';
 import Link from 'next/link';
@@ -29,13 +32,22 @@ import { useSession } from 'next-auth/react';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
 import { useWatchlist } from '@/hooks/use-watchlist';
-import { useAssetPrices, useAssetHistory } from '@/hooks/use-asset-prices';
+import { useAssetPrices, useAssetHistory, useAssetList } from '@/hooks/use-asset-prices';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { mutate } from 'swr';
-import { checkAndAwardBadges } from '@/lib/badge-service';
+import { showBadgeToasts } from '@/lib/badge-service';
 import useSWR from 'swr';
 
-const fetcher = (url: string) => fetch(url).then(r => r.json());
 
 type Duration = '6H' | '1D' | '1W' | '1M' | '1Y' | '5Y' | 'ALL';
 
@@ -43,27 +55,30 @@ export default function TradePage() {
   const params = useParams();
   const symbol = typeof params.symbol === 'string' ? params.symbol.toUpperCase() : '';
   
-  const { assets, getAsset, isLoading: areAssetsLoading } = useAssetPrices();
-  const asset = useMemo(() => getAsset(symbol), [getAsset, symbol, assets]);
+  const { getAsset } = useAssetPrices();
+  const { data: assetList } = useAssetList();
+  const asset = getAsset(symbol);
   
   const [quantity, setQuantity] = useState('');
   const [activeTab, setActiveTab] = useState('buy');
   const [duration, setDuration] = useState<Duration>('1D');
   const [isTrading, setIsTrading] = useState(false);
-  const [showNotFound, setShowNotFound] = useState(false);
-  const [triggerConfetti, setTriggerConfetti] = useState(false);
+  const [pendingOrder, setPendingOrder] = useState<{ side: 'buy' | 'sell'; quantity: number; price: number } | null>(null);
   const { data: session } = useSession();
   const { toast } = useToast();
-  const router = useRouter();
 
   const { watchlist, toggleWatchlist } = useWatchlist();
   const isWatched = useMemo(() => watchlist.includes(symbol), [watchlist, symbol]);
 
   // Fetch user data to check balance
   const { data: userData } = useSWR(
-    session?.user?.email ? `/api/users/${session.user.email}` : null,
-    fetcher
+    session?.user?.id ? `/api/users/${session.user.id}` : null
   );
+
+  const { data: portfolio } = useSWR<{ holdings: { assetSymbol: string; quantity: number }[] }>(
+    session?.user?.id ? `/api/users/${session.user.id}/portfolio` : null
+  );
+  const ownedQuantity = portfolio?.holdings?.find((h) => h.assetSymbol === symbol)?.quantity ?? 0;
 
   // Fetch price history from MongoDB based on duration
   const { data: priceHistory, isLoading: isHistoryLoading } = useAssetHistory(symbol, duration);
@@ -121,77 +136,17 @@ export default function TradePage() {
   const isPositiveChange = rangeChangeData.isPositive;
   const changePercent = rangeChangeData.percent;
   
-  // Check if asset doesn't exist after loading completes
-  useEffect(() => {
-    if (!areAssetsLoading && asset) {
-      // Asset loaded successfully, clear any 404 state
-      setShowNotFound(false);
-    } else if (!areAssetsLoading && !asset && symbol) {
-      // Give a longer delay for assets to fully populate
-      const timer = setTimeout(() => {
-        // Get fresh asset value from store instead of using closure
-        const freshAsset = getAsset(symbol);
-        if (!freshAsset) {
-          setShowNotFound(true);
-        }
-      }, 2500);
-      return () => clearTimeout(timer);
-    }
-  }, [areAssetsLoading, asset, symbol, getAsset]);
-
-  // Show 404 page if asset truly doesn't exist
-  if (showNotFound) {
+  // The DB asset list is authoritative: once it has loaded, an unknown symbol is a 404 right away.
+  if (assetList && !asset) {
     notFound();
   }
 
-  // Show loading skeleton while we wait for asset data
-  const isStillLoading = areAssetsLoading || (!asset && !showNotFound);
-  
-  if (isStillLoading) {
-    return (
-        <div className="flex flex-col gap-6">
-            <div>
-                <Skeleton className="h-10 w-48" />
-            </div>
-            <div className="flex items-center gap-4">
-                <Skeleton className="h-8 w-64" />
-                <Skeleton className="h-6 w-16 rounded-full" />
-                <Skeleton className="h-8 w-8 rounded-full" />
-            </div>
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-                <div className="lg:col-span-2">
-                    <Card>
-                        <CardHeader>
-                            <div className="flex items-baseline gap-2">
-                                <Skeleton className="h-9 w-40" />
-                                <Skeleton className="h-5 w-24" />
-                            </div>
-                            <Skeleton className="h-4 w-32" />
-                        </CardHeader>
-                        <CardContent>
-                            <Skeleton className="h-96 w-full" />
-                        </CardContent>
-                    </Card>
-                </div>
-                <div className="lg:col-span-1">
-                    <Card>
-                        <CardHeader>
-                            <Skeleton className="h-8 w-24" />
-                            <Skeleton className="h-4 w-48" />
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                        </CardContent>
-                    </Card>
-                </div>
-            </div>
-        </div>
-    );
+  if (!asset) {
+    return <TradePageSkeleton />;
   }
 
-  const handleTrade = async () => {
+  // Step 1: validate and open the confirmation dialog.
+  const handleTrade = () => {
     if (!asset) return;
     if (!session?.user?.id) {
       toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to trade.' });
@@ -227,6 +182,19 @@ export default function TradePage() {
       }
     }
 
+    if (activeTab === 'sell' && tradeQuantity > ownedQuantity + 1e-9) {
+      toast({ variant: 'destructive', title: 'Not enough to sell', description: `You own ${ownedQuantity} ${asset.symbol}.` });
+      return;
+    }
+
+    setPendingOrder({ side: activeTab as 'buy' | 'sell', quantity: tradeQuantity, price: livePrice });
+  };
+
+  // Step 2: user confirmed; the server fills at its live price.
+  const executeTrade = async () => {
+    if (!asset || !session?.user?.id || !pendingOrder) return;
+    const { side, quantity: tradeQuantity } = pendingOrder;
+    setPendingOrder(null);
     setIsTrading(true);
     try {
       const response = await fetch(`/api/users/${session.user.id}/execute-trade`, {
@@ -236,9 +204,7 @@ export default function TradePage() {
           assetSymbol: asset.symbol,
           assetType: asset.type,
           quantity: tradeQuantity,
-          price: livePrice,
-          orderType: activeTab,
-          mode: 'simulated',
+          orderType: side,
         }),
       });
 
@@ -248,32 +214,22 @@ export default function TradePage() {
         throw new Error(data.error || 'Trade failed');
       }
 
-      // Revalidate all affected data
-      mutate(`/api/users/${session.user.email}`); // User balance
-      mutate(`/api/users/${session.user.id}/portfolio`); // Portfolio holdings
-      mutate(`/api/users/${session.user.id}/trades`); // Trade history
+      // Revalidate every cache key that shows balance, holdings or trades
+      // (some components key by email, others by id).
+      const userPrefix = `/api/users/${session.user.id}`;
+      mutate((key) => typeof key === 'string' && key.startsWith(userPrefix));
 
       toast({
         title: 'Trade Successful',
-        description: `Your order to ${activeTab} ${tradeQuantity} ${asset.symbol} has been executed.`,
+        description: data.message || `Your order to ${side} ${tradeQuantity} ${asset.symbol} has been executed.`,
       });
 
-      // Check and award badges after successful trade
-      if (session.user.email) {
-        console.log('[TRADE] Checking badges after trade...');
-        const newBadges = await checkAndAwardBadges(session.user.email, toast);
-        console.log('[TRADE] Badge check complete, new badges:', newBadges);
-      }
+      // Badges are evaluated server-side as part of the trade
+      if (Array.isArray(data.newBadges)) showBadgeToasts(data.newBadges, toast);
 
       setQuantity('');
-      
-      // Slight delay before navigation to ensure badge toasts show
-      setTimeout(() => {
-        router.push('/portfolio');
-      }, 1000);
 
     } catch (e: any) {
-      console.error("Trade failed:", e);
       toast({
         variant: 'destructive',
         title: 'Trade Failed',
@@ -284,51 +240,6 @@ export default function TradePage() {
     }
   };
   
-  // If we don't have an asset yet but not loading, wait for it
-  if (!asset && !areAssetsLoading && !showNotFound) {
-    return (
-        <div className="flex flex-col gap-6">
-            <div>
-                <Skeleton className="h-10 w-48" />
-            </div>
-            <div className="flex items-center gap-4">
-                <Skeleton className="h-8 w-64" />
-                <Skeleton className="h-6 w-16 rounded-full" />
-                <Skeleton className="h-8 w-8 rounded-full" />
-            </div>
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-                <div className="lg:col-span-2">
-                    <Card>
-                        <CardHeader>
-                            <div className="flex items-baseline gap-2">
-                                <Skeleton className="h-9 w-40" />
-                                <Skeleton className="h-5 w-24" />
-                            </div>
-                            <Skeleton className="h-4 w-32" />
-                        </CardHeader>
-                        <CardContent>
-                            <Skeleton className="h-96 w-full" />
-                        </CardContent>
-                    </Card>
-                </div>
-                <div className="lg:col-span-1">
-                    <Card>
-                        <CardHeader>
-                            <Skeleton className="h-8 w-24" />
-                            <Skeleton className="h-4 w-48" />
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                        </CardContent>
-                    </Card>
-                </div>
-            </div>
-        </div>
-    );
-  }
-
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -413,12 +324,12 @@ export default function TradePage() {
                     <div className="text-2xl font-bold font-mono">${estimatedTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                   </div>
                   <Button className="w-full" onClick={handleTrade} disabled={isTrading}>
-                    {isTrading ? 'Executing...' : 'Place Buy Order'}
+                    {isTrading ? 'Executing...' : 'Review Buy Order'}
                   </Button>
                 </TabsContent>
                  <TabsContent value="sell" className="mt-4 space-y-4">
                    <div className="space-y-2">
-                    <Label htmlFor="quantity-sell">Quantity</Label>
+                    <Label htmlFor="quantity-sell">Quantity <span className="text-xs text-muted-foreground">(you own {ownedQuantity.toLocaleString('en-US', { maximumFractionDigits: 8 })})</span></Label>
                     <Input id="quantity-sell" type="number" placeholder="0.00" value={quantity} onChange={e => setQuantity(e.target.value)} />
                   </div>
                   <div className="space-y-2">
@@ -426,13 +337,86 @@ export default function TradePage() {
                     <div className="text-2xl font-bold font-mono">${estimatedTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                   </div>
                   <Button className="w-full" variant="destructive" onClick={handleTrade} disabled={isTrading}>
-                    {isTrading ? 'Executing...' : 'Place Sell Order'}
+                    {isTrading ? 'Executing...' : 'Review Sell Order'}
                   </Button>
                 </TabsContent>
               </Tabs>
             </CardContent>
           </Card>
         </div>
+      </div>
+
+      <AlertDialog open={!!pendingOrder} onOpenChange={(open) => !open && setPendingOrder(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Confirm {pendingOrder?.side === 'sell' ? 'sell' : 'buy'} order
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3 pt-2 text-sm">
+                <div className="grid grid-cols-2 gap-y-2 font-mono text-foreground">
+                  <span className="text-muted-foreground font-sans">Asset</span>
+                  <span className="text-right">{asset.symbol}</span>
+                  <span className="text-muted-foreground font-sans">Quantity</span>
+                  <span className="text-right">{pendingOrder?.quantity.toLocaleString('en-US', { maximumFractionDigits: 8 })}</span>
+                  <span className="text-muted-foreground font-sans">Current price</span>
+                  <span className="text-right">${pendingOrder?.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  <span className="text-muted-foreground font-sans font-semibold">Estimated {pendingOrder?.side === 'sell' ? 'proceeds' : 'total'}</span>
+                  <span className="text-right font-bold">
+                    ${((pendingOrder?.quantity ?? 0) * (pendingOrder?.price ?? 0)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Orders fill at the live market price at the moment you confirm, which may differ slightly from the price shown.
+                </p>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={executeTrade}
+              className={cn(pendingOrder?.side === 'sell' && 'bg-destructive text-destructive-foreground hover:bg-destructive/90')}
+            >
+              Confirm {pendingOrder?.side === 'sell' ? 'Sell' : 'Buy'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
+
+function TradePageSkeleton() {
+  return (
+    <div className="flex flex-col gap-6">
+      <Skeleton className="h-10 w-48" />
+      <div className="flex items-center gap-4">
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-6 w-16 rounded-full" />
+        <Skeleton className="h-8 w-8 rounded-full" />
+      </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <Skeleton className="h-9 w-40" />
+            <Skeleton className="h-4 w-32" />
+          </CardHeader>
+          <CardContent>
+            <Skeleton className="h-96 w-full" />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-8 w-24" />
+            <Skeleton className="h-4 w-48" />
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

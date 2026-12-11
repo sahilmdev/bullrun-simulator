@@ -25,7 +25,7 @@ const translationsCache: Record<Language, any> = {
 export function TranslationProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguageState] = useState<Language>('en');
   const [isLoading, setIsLoading] = useState(true);
-  const [hydrated, setHydrated] = useState(false);
+  const [, setHydrated] = useState(false);
 
   // Load all translations on mount
   useEffect(() => {
@@ -81,11 +81,8 @@ export function TranslationProvider({ children }: { children: React.ReactNode })
     return value || key;
   }, [language]);
 
-  // Prevent rendering until hydrated
-  if (!hydrated) {
-    return <>{children}</>;
-  }
-
+  // Always provide the context: before translations load, t() falls back to
+  // returning the key, so consumers never render outside the provider.
   return (
     <TranslationContext.Provider value={{ language, setLanguage, t, isLoading }}>
       {children}

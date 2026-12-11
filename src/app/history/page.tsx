@@ -16,13 +16,11 @@ import type { Trade } from '@/lib/types';
 import { format } from 'date-fns';
 import useSWR from 'swr';
 
-const fetcher = (url: string) => fetch(url).then(r => r.json());
 
 export default function HistoryPage() {
   const { data: session } = useSession();
   const { data: trades, isLoading } = useSWR<Trade[]>(
-    session?.user?.email ? `/api/users/${session.user.email}/trades` : null,
-    fetcher
+    session?.user?.id ? `/api/users/${session.user.id}/trades` : null
   );
 
   const renderSkeleton = () => (

@@ -55,13 +55,9 @@ export default function ForgotPasswordPage() {
 
       // In development, log the OTP if mock is used
       if (data.devOTP) {
-        console.log('--- DEVELOPMENT OTP ---');
-        console.log(`Email: ${email}`);
-        console.log(`OTP: ${data.devOTP}`);
-        console.log('------------------------');
         toast({
           title: 'Development Mode',
-          description: `OTP is ${data.devOTP} (also logged to console)`,
+          description: `OTP is ${data.devOTP} `,
           duration: 10000,
         });
       }

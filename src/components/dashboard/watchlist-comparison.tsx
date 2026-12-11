@@ -15,7 +15,6 @@ interface WatchlistComparisonProps {
   onClose?: () => void;
 }
 
-const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
 export function WatchlistComparison({ watchedAssets, onClose }: WatchlistComparisonProps) {
   const [chartData, setChartData] = useState<Record<string, PriceData[]>>({});

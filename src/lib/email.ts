@@ -1,58 +1,41 @@
 import { Resend } from 'resend';
 
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
+// resend.dev can only deliver to the Resend account owner's address; set
+// EMAIL_FROM to a sender on your own verified domain for real users.
+const FROM = process.env.EMAIL_FROM || 'BullRun <onboarding@resend.dev>';
+const isDev = process.env.NODE_ENV !== 'production';
 
-export async function sendPasswordResetEmail(email: string, resetUrl: string) {
+async function send(to: string, subject: string, html: string, devLog: string) {
   if (!resend) {
-    console.log('-------------------------------------------');
-    console.log(`📧 [MOCK] SENDING EMAIL TO: ${email}`);
-    console.log(`🔗 RESET URL: ${resetUrl}`);
-    console.log('-------------------------------------------');
-    return { success: true, mock: true };
+    if (isDev) {
+      // Local development only: print instead of sending.
+      console.info(`[dev email] to=${to} ${devLog}`);
+      return { success: true, mock: true };
+    }
+    // Never write secrets to production logs.
+    console.error('RESEND_API_KEY is not set; cannot send email.');
+    return { success: false, error: 'Email not configured' };
   }
-
   try {
-    await resend.emails.send({
-      from: 'Oloo <onboarding@resend.dev>',
-      to: email,
-      subject: 'Reset your password',
-      html: `<p>Click <a href="${resetUrl}">here</a> to reset your password.</p>`
-    });
+    const { error } = await resend.emails.send({ from: FROM, to, subject, html });
+    if (error) throw error;
     return { success: true };
   } catch (error) {
-    console.error('Error sending reset email:', error);
+    console.error('Error sending email:', error);
     return { success: false, error };
   }
 }
 
-export async function sendOTPEmail(email: string, otp: string) {
-  if (!resend) {
-    console.log('-------------------------------------------');
-    console.log(`📧 [MOCK] SENDING OTP EMAIL TO: ${email}`);
-    console.log(`🔢 YOUR OTP CODE IS: ${otp}`);
-    console.log('-------------------------------------------');
-    return { success: true, mock: true };
-  }
+export function sendPasswordResetEmail(email: string, resetUrl: string) {
+  return send(email, 'Reset your BullRun password', `<p>Click <a href="${resetUrl}">here</a> to reset your password.</p>`, `reset url=${resetUrl}`);
+}
 
-  try {
-    await resend.emails.send({
-      from: 'Oloo <onboarding@resend.dev>',
-      to: email,
-      subject: 'Your Verification Code',
-      html: `
-        <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px; max-width: 400px; margin: auto;">
-          <h2 style="color: #333; text-align: center;">Verification Code</h2>
-          <p style="color: #666; font-size: 16px; text-align: center;">Your 6-digit verification code is:</p>
-          <div style="background: #f4f4f4; padding: 15px; border-radius: 8px; text-align: center; font-size: 32px; font-weight: bold; letter-spacing: 5px; color: #000; margin: 20px 0;">
-            ${otp}
-          </div>
-          <p style="color: #999; font-size: 12px; text-align: center;">This code will expire in 10 minutes. If you didn't request this, please ignore this email.</p>
-        </div>
-      `
-    });
-    return { success: true };
-  } catch (error) {
-    console.error('Error sending OTP email:', error);
-    return { success: false, error };
-  }
+export function sendOTPEmail(email: string, otp: string) {
+  return send(
+    email,
+    'Your BullRun verification code',
+    `<p>Your BullRun verification code is:</p><p style="font-size:24px;font-weight:bold;letter-spacing:4px">${otp}</p><p>It expires in 10 minutes. If you didn't request this, you can ignore this email.</p>`,
+    `otp=${otp}`
+  );
 }

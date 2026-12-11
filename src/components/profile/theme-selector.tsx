@@ -28,7 +28,7 @@ export function ThemeSelector({ currentTheme = 'system' }: ThemeSelectorProps) {
     setTheme(newTheme);
     if (session?.user?.email) {
       try {
-        const response = await fetch(`/api/users/${session.user.email}`, {
+        const response = await fetch(`/api/users/${session.user.id}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ themePreference: newTheme }),
@@ -37,7 +37,7 @@ export function ThemeSelector({ currentTheme = 'system' }: ThemeSelectorProps) {
         if (!response.ok) throw new Error('Failed to save theme');
         
         // Revalidate user data to update UI
-        mutate(`/api/users/${session.user.email}`);
+        mutate(`/api/users/${session.user.id}`);
         
         toast({
             title: "Theme saved",

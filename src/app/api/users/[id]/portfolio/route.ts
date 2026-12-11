@@ -1,44 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
-import connectToDatabase from '@/lib/mongodb';
-import { PortfolioModel, UserModel } from '@/lib/models/schemas';
+import { PortfolioModel } from '@/lib/models/schemas';
+import { requireOwner, errorResponse } from '@/lib/api-auth';
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+// Holdings change only through /execute-trade; there is intentionally no PATCH here.
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    await connectToDatabase();
-    
     const { id } = await params;
-    
-    // Handle both email and ObjectId
-    const user = id.includes('@')
-      ? await UserModel.findOne({ email: id })
-      : await UserModel.findById(id);
-    
-    if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
-    }
-    
-    // Get mode from query params (default to simulated)
-    const { searchParams } = new URL(request.url);
-    const mode = searchParams.get('mode') || 'simulated';
-    
-    // Find portfolio for this user and mode
-    const portfolio = await PortfolioModel.findOne({ 
-      userId: user._id,
-      mode: mode 
-    }).lean();
-    
+    const user = await requireOwner(id);
+    const mode = request.nextUrl.searchParams.get('mode') === 'real' ? 'real' : 'simulated';
+
+    const portfolio = await PortfolioModel.findOne({ userId: user._id.toString(), mode }).lean();
     if (!portfolio) {
-      // Return empty portfolio structure instead of 404
-      return NextResponse.json({
-        userId: id,
-        mode: mode,
-        holdings: [],
-      });
+      return NextResponse.json({ userId: user._id.toString(), mode, holdings: [] });
     }
-    
     return NextResponse.json({
       id: portfolio._id.toString(),
       userId: portfolio.userId,
@@ -46,47 +20,6 @@ export async function GET(
       holdings: portfolio.holdings,
     });
   } catch (error) {
-    console.error('Error fetching portfolio:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
-  }
-}
-
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    await connectToDatabase();
-    
-    const { id } = await params;
-    const body = await request.json();
-    
-    // Handle both email and ObjectId
-    const user = id.includes('@')
-      ? await UserModel.findOne({ email: id })
-      : await UserModel.findById(id);
-    
-    if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
-    }
-    
-    // Get mode from body or default to simulated
-    const mode = body.mode || 'simulated';
-    
-    const portfolio = await PortfolioModel.findOneAndUpdate(
-      { userId: user._id, mode: mode },
-      { $set: body },
-      { new: true, upsert: true }
-    ).lean();
-    
-    return NextResponse.json({
-      id: portfolio._id.toString(),
-      userId: portfolio.userId,
-      mode: portfolio.mode,
-      holdings: portfolio.holdings,
-    });
-  } catch (error) {
-    console.error('Error updating portfolio:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return errorResponse(error, 'Error fetching portfolio');
   }
 }

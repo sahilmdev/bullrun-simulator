@@ -1,71 +1,52 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { redis, CACHE_KEYS, CACHE_TTL } from '@/lib/redis';
-import { fetchAllStockPrices, fetchAllCryptoPrices } from '@/lib/market-fetchers';
+import { NextResponse, after } from 'next/server';
+import { redis, CACHE_KEYS } from '@/lib/redis';
+import { refreshPriceCache, getCachedQuotes, type QuoteMap } from '@/lib/market-fetchers';
 
-const REFRESH_LOCK_KEY = 'prices:refreshLock';
-const REFRESH_LOCK_TTL = 12; // 12 seconds lock to prevent multiple refreshes at once
+export const dynamic = 'force-dynamic';
 
-export async function GET(req: NextRequest) {
-  // Always try to get from cache first
-  const [cachedStocks, cachedCrypto] = await Promise.all([
-    redis.get<Record<string, number>>(CACHE_KEYS.stockPrices),
-    redis.get<Record<string, number>>(CACHE_KEYS.cryptoPrices),
-  ]);
+function respond(quotes: QuoteMap, source: string) {
+  const prices: Record<string, number> = {};
+  const changes: Record<string, { change: number; changePercent: number; marketCap?: number }> = {};
+  for (const [s, q] of Object.entries(quotes)) {
+    prices[s] = q.price;
+    changes[s] = { change: q.change, changePercent: q.changePercent, marketCap: q.marketCap };
+  }
+  return NextResponse.json({ prices, changes, timestamp: Date.now(), source });
+}
 
-  // If we have cache, serve it immediately.
-  // Only trigger a background refresh if no other request is already doing one
-  // (lock TTL = 30s → at most 1 background refresh per 30s regardless of user count).
-  if (cachedStocks && cachedCrypto) {
-    // Try to acquire the refresh lock atomically (SET NX EX)
-    const lockAcquired = await redis.set(
-      CACHE_KEYS.refreshLock,
-      '1',
-      { nx: true, ex: 30 } // nx = only set if key doesn't exist
-    );
-
-    if (lockAcquired) {
-      // Only this request won the lock — do the background refresh
-      (async () => {
-        try {
-          const [stockPrices, cryptoPrices] = await Promise.all([
-            fetchAllStockPrices(),
-            fetchAllCryptoPrices(),
-          ]);
-          await Promise.all([
-            redis.set(CACHE_KEYS.stockPrices, stockPrices, { ex: CACHE_TTL.livePrices }),
-            redis.set(CACHE_KEYS.cryptoPrices, cryptoPrices, { ex: CACHE_TTL.livePrices }),
-          ]);
-        } catch (error) {
-          // Release lock early on failure so next request can retry sooner
-          await redis.del(CACHE_KEYS.refreshLock);
-          console.error('Background cache refresh failed:', error);
-        }
-      })();
-    }
-
-    return NextResponse.json({
-      prices: { ...cachedStocks, ...cachedCrypto },
-      timestamp: Date.now(),
-      source: 'cache',
-    });
+export async function GET() {
+  let cached: QuoteMap | null = null;
+  try {
+    cached = await getCachedQuotes();
+  } catch (e) {
+    console.error('Redis read failed:', e);
   }
 
-  // No cache at all — fetch fresh data and wait for it
-  console.log('No cache found, fetching fresh market data...');
-  const [stockPrices, cryptoPrices] = await Promise.all([
-    fetchAllStockPrices(),
-    fetchAllCryptoPrices(),
-  ]);
+  if (cached && Object.keys(cached).length > 0) {
+    // At most one background refresh per 30s across all users. `after()` keeps
+    // the serverless function alive until the refresh finishes.
+    try {
+      const lock = await redis.set(CACHE_KEYS.refreshLock, '1', { nx: true, ex: 30 });
+      if (lock) {
+        after(async () => {
+          try {
+            await refreshPriceCache();
+          } catch (error) {
+            await redis.del(CACHE_KEYS.refreshLock).catch(() => {});
+            console.error('Background cache refresh failed:', error);
+          }
+        });
+      }
+    } catch (e) {
+      console.error('Refresh lock failed:', e);
+    }
+    return respond(cached, 'cache');
+  }
 
-  // Update cache with fresh data
-  await Promise.all([
-    redis.set(CACHE_KEYS.stockPrices, stockPrices, { ex: CACHE_TTL.livePrices }),
-    redis.set(CACHE_KEYS.cryptoPrices, cryptoPrices, { ex: CACHE_TTL.livePrices }),
-  ]);
-
-  return NextResponse.json({
-    prices: { ...stockPrices, ...cryptoPrices },
-    timestamp: Date.now(),
-    source: 'fresh',
-  });
+  try {
+    return respond(await refreshPriceCache(), 'fresh');
+  } catch (error) {
+    console.error('Market data fetch failed:', error);
+    return NextResponse.json({ error: 'Market data unavailable' }, { status: 503 });
+  }
 }

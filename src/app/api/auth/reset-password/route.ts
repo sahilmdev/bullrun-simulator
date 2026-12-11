@@ -1,67 +1,43 @@
 import { NextRequest, NextResponse } from 'next/server';
-import connectToDatabase from '@/lib/mongodb';
-import { UserModel } from '@/lib/models/schemas';
 import bcrypt from 'bcryptjs';
-import crypto from 'crypto';
+import connectToDatabase from '@/lib/mongodb';
+import { rateLimit, clientIp } from '@/lib/rate-limit';
+import { UserModel } from '@/lib/models/schemas';
+import { verifyOtp } from '@/lib/otp';
+import { validatePassword } from '@/lib/password';
 
 // POST /api/auth/reset-password - Reset password with OTP
 export async function POST(request: NextRequest) {
   try {
+    if (!(await rateLimit('otp:' + clientIp(request), 20, 900))) {
+      return NextResponse.json({ error: 'Too many attempts. Please try again later.' }, { status: 429 });
+    }
     await connectToDatabase();
-    
     const { email, otp, password } = await request.json();
-    
     if (!email || !otp || !password) {
-      return NextResponse.json(
-        { error: 'Email, OTP, and password are required' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Email, OTP, and password are required' }, { status: 400 });
     }
+    const pwError = validatePassword(password);
+    if (pwError) return NextResponse.json({ error: pwError }, { status: 400 });
 
-    if (password.length < 6) {
-      return NextResponse.json(
-        { error: 'Password must be at least 6 characters' },
-        { status: 400 }
-      );
-    }
-
-    // Hash the provided OTP to compare with stored hash
-    const otpHash = crypto.createHash('sha256').update(otp).digest('hex');
-
-    // Find user with valid OTP and matching email
-    const user = await UserModel.findOne({
-      email,
-      resetOTP: otpHash,
-      resetOTPExpires: { $gt: Date.now() },
-    });
-
+    const user = await verifyOtp(String(email), String(otp));
     if (!user) {
-      return NextResponse.json(
-        { error: 'Invalid or expired verification code' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Invalid or expired verification code' }, { status: 400 });
     }
 
-    // Hash new password
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    // Update password and clear OTP fields
-    user.password = hashedPassword;
-    user.resetOTP = undefined;
-    user.resetOTPExpires = undefined;
-    await user.save();
-
+    await UserModel.updateOne(
+      { _id: user._id },
+      {
+        $set: { password: await bcrypt.hash(password, 12) },
+        $unset: { resetOTP: 1, resetOTPExpires: 1, resetOTPAttempts: 1 },
+      }
+    );
     return NextResponse.json({
       success: true,
       message: 'Password has been reset successfully. You can now log in with your new password.',
     });
-
-
   } catch (error) {
     console.error('Error resetting password:', error);
-    return NextResponse.json(
-      { error: 'Failed to reset password' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to reset password' }, { status: 500 });
   }
 }

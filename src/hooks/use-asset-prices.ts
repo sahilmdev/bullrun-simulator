@@ -1,65 +1,63 @@
 'use client';
 
 import useSWR from 'swr';
-import { useAssetPriceStore } from '@/stores/asset-price-store';
-import { useMemo } from 'react';
+import { useAssetPriceStore, type QuoteMeta } from '@/stores/asset-price-store';
+import { useCallback, useMemo } from 'react';
 import type { Asset, PriceData } from '@/lib/types';
 
-const fetcher = (url: string) => fetch(url).then(r => {
-  if (!r.ok) throw new Error(`Market data fetch failed: ${r.status}`);
-  return r.json();
-});
+const QUOTES_KEY = '/api/market/quotes';
+
+/**
+ * Polls live quotes every 15s and writes them to the shared store. Mounted ONCE
+ * (in <Providers>). Previously every component calling useAssetPrices() ran its
+ * own onSuccess → setPrices, so each tick re-rendered every subscriber N times.
+ */
+export function usePricePoller() {
+  const setPrices = useAssetPriceStore((s) => s.setPrices);
+  useSWR<{ prices: Record<string, number>; changes?: Record<string, QuoteMeta> }>(QUOTES_KEY, {
+    refreshInterval: 15000,
+    refreshWhenHidden: false,
+    revalidateOnFocus: true,
+    dedupingInterval: 10000,
+    onSuccess: (data) => {
+      if (data?.prices) setPrices(data.prices, data.changes);
+    },
+  });
+}
+
+/** Static asset metadata (names, types). Rarely changes, so cache for a long time. */
+export function useAssetList() {
+  return useSWR<Asset[]>('/api/assets', { revalidateOnFocus: false, revalidateIfStale: false, dedupingInterval: 300000 });
+}
 
 export function useAssetPrices() {
-  const setPrices = useAssetPriceStore(state => state.setPrices);
-  const prices = useAssetPriceStore(state => state.prices);
-  const lastUpdated = useAssetPriceStore(state => state.lastUpdated);
+  const prices = useAssetPriceStore((s) => s.prices);
+  const changes = useAssetPriceStore((s) => s.changes);
+  const lastUpdated = useAssetPriceStore((s) => s.lastUpdated);
+  const { data: dbAssets, isLoading: isDbLoading } = useAssetList();
+  // Shares the poller's cache entry (no extra request); only used for loading/error state.
+  const { error, isValidating } = useSWR(QUOTES_KEY, { revalidateOnMount: false, revalidateOnFocus: false });
+  const isPricesLoading = lastUpdated === null && !error;
 
-  // 1. Fetch static asset metadata from DB (caching, names, types)
-  const { data: dbAssets, isLoading: isDbLoading } = useSWR<Asset[]>(
-    '/api/assets',
-    fetcher,
-    { revalidateOnFocus: false, dedupingInterval: 60000 }
-  );
-
-  // 2. Poll for live prices every 15s
-  const { error, isLoading: isPricesLoading, isValidating } = useSWR(
-    '/api/market/quotes',
-    fetcher,
-    {
-      refreshInterval: 15000,
-      revalidateOnFocus: true,
-      onSuccess: (data) => {
-        if (data?.prices) {
-          setPrices(data.prices);
-        }
-      },
-    }
-  );
-
-  // 3. Merge DB metadata with Live prices
-  const mergedAssets = useMemo(() => {
+  const mergedAssets = useMemo<Asset[]>(() => {
     if (!dbAssets) return [];
-    return dbAssets.map(asset => {
+    return dbAssets.map((asset) => {
       const livePrice = prices[asset.symbol];
       if (!livePrice) return asset;
-
-      // Calculate change based on initial price if live price exists
-      const change = livePrice - asset.initialPrice;
-      const changePercent = (change / asset.initialPrice) * 100;
-
+      const meta = changes[asset.symbol];
       return {
         ...asset,
         price: livePrice,
-        change,
-        changePercent,
+        // Real daily change from the quote provider, not "vs. seed price".
+        change: meta?.change ?? 0,
+        changePercent: meta?.changePercent ?? 0,
+        marketCap: meta?.marketCap || asset.marketCap,
       };
     });
-  }, [dbAssets, prices]);
+  }, [dbAssets, prices, changes]);
 
-  const getAsset = (sym: string) => {
-    return mergedAssets.find(a => a.symbol === sym.toUpperCase());
-  };
+  const bySymbol = useMemo(() => new Map(mergedAssets.map((a) => [a.symbol, a])), [mergedAssets]);
+  const getAsset = useCallback((sym: string) => bySymbol.get(sym.toUpperCase()), [bySymbol]);
 
   return {
     assets: mergedAssets,
@@ -75,34 +73,15 @@ export function useAssetPrices() {
 export function useAssetHistory(symbol: string, range: string = '1M') {
   const { data, error, isLoading, mutate } = useSWR<PriceData[]>(
     symbol ? `/api/price-history?symbol=${symbol}&range=${range}` : null,
-    fetcher,
-    {
-      revalidateOnFocus: false,
-      dedupingInterval: 30000,
-    }
+    { revalidateOnFocus: false, dedupingInterval: 30000, keepPreviousData: true }
   );
-
-  return {
-    data: data || [],
-    isLoading,
-    isError: !!error,
-    mutate,
-  };
+  return { data: data || [], isLoading, isError: !!error, mutate };
 }
 
 export function useSingleQuote(symbol: string) {
-  const { data, error, isLoading } = useSWR(
-    symbol ? `/api/market/quote/${symbol}` : null,
-    fetcher,
-    {
-      refreshInterval: 30000,
-      revalidateOnFocus: true,
-    }
-  );
-
-  return {
-    quote: data,
-    isLoading,
-    isError: !!error,
-  };
+  const { data, error, isLoading } = useSWR(symbol ? `/api/market/quote/${symbol}` : null, {
+    refreshInterval: 30000,
+    revalidateOnFocus: true,
+  });
+  return { quote: data, isLoading, isError: !!error };
 }

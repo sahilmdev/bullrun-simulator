@@ -20,15 +20,13 @@ import { useAssetPrices } from '@/hooks/use-asset-prices';
 import { useSession } from 'next-auth/react';
 import useSWR from 'swr';
 
-const fetcher = (url: string) => fetch(url).then(r => r.json());
 
 export function Watchlist() {
   const { data: session } = useSession();
   const { assets, isLoading: areAssetsLoading } = useAssetPrices();
 
   const { data: userData, isLoading: isUserLoading } = useSWR(
-    session?.user?.email ? `/api/users/${session.user.email}` : null,
-    fetcher
+    session?.user?.id ? `/api/users/${session.user.id}` : null
   );
 
   const watchlistSymbols = useMemo(() => userData?.watchlist || [], [userData]);

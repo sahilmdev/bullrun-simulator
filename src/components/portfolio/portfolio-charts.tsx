@@ -15,7 +15,6 @@ import { useAssetPrices } from '@/hooks/use-asset-prices';
 import { useSession } from 'next-auth/react';
 import useSWR from 'swr';
 
-const fetcher = (url: string) => fetch(url).then(r => r.json());
 
 const CHART_COLORS = [
   'hsl(var(--chart-1))',
@@ -30,8 +29,7 @@ export function PortfolioCharts() {
   const { assets, isLoading: areAssetsLoading } = useAssetPrices();
 
   const { data: portfolio, isLoading: isPortfolioLoading } = useSWR(
-    session?.user?.email ? `/api/users/${session.user.email}/portfolio?mode=simulated` : null,
-    fetcher
+    session?.user?.id ? `/api/users/${session.user.id}/portfolio` : null
   );
 
   const { allocationData, chartConfig } = useMemo(() => {

@@ -1,26 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import { UserModel, PortfolioModel, PortfolioSnapshotModel } from '@/lib/models/schemas';
-import { redis, CACHE_KEYS } from '@/lib/redis';
+import { getCachedQuotes, refreshPriceCache } from '@/lib/market-fetchers';
+import { isCronAuthorized } from '@/lib/api-auth';
 
 export async function GET(req: NextRequest) {
-  // Temporary: Disabled for local testing
-  /*
-  const authHeader = req.headers.get('authorization');
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isCronAuthorized(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  */
 
   try {
     await connectToDatabase();
 
-    // Fetch current prices from Redis cache
-    let prices: Record<string, number> =
-      (await redis.get<Record<string, number>>(CACHE_KEYS.stockPrices)) ?? {};
-    const cryptoPrices =
-      (await redis.get<Record<string, number>>(CACHE_KEYS.cryptoPrices)) ?? {};
-    prices = { ...prices, ...cryptoPrices };
+    // Current prices: cache if warm, otherwise fetch fresh
+    const quotes = (await getCachedQuotes()) ?? (await refreshPriceCache());
+    const prices: Record<string, number> = Object.fromEntries(Object.entries(quotes).map(([s, q]) => [s, q.price]));
 
     if (Object.keys(prices).length === 0) {
         return NextResponse.json({ success: false, message: 'No prices in cache' });
@@ -35,9 +29,11 @@ export async function GET(req: NextRequest) {
 
     const snapshots = [];
 
+    const portfolios = await PortfolioModel.find({ userId: { $in: activeUsers.map(u => u._id.toString()) }, mode: 'simulated' }).lean();
+    const byUser = new Map(portfolios.map(p => [String(p.userId), p]));
+
     for (const user of activeUsers) {
-      // Get user's current holdings
-      const portfolio = await PortfolioModel.findOne({ userId: user._id.toString() });
+      const portfolio = byUser.get(user._id.toString());
       if (!portfolio) continue;
 
       let holdingsValue = 0;
@@ -69,6 +65,6 @@ export async function GET(req: NextRequest) {
     });
   } catch (error: any) {
     console.error('Portfolio snapshot failed:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Snapshot failed' }, { status: 500 });
   }
 }

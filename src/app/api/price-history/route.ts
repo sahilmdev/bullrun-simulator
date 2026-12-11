@@ -1,30 +1,43 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import { PriceHistoryModel } from '@/lib/models/schemas';
 import { fetchHistoricalData } from '@/lib/yahoofinance';
 import { fetchCryptoHistory } from '@/lib/coingecko';
+import { isCryptoSymbol, YAHOO_SYMBOL_MAP } from '@/lib/symbols';
+import { redis, CACHE_KEYS, CACHE_TTL } from '@/lib/redis';
+
+const HISTORY_TTL: Record<string, number> = { '6H': 60, '1D': CACHE_TTL.history1D, '1W': CACHE_TTL.history1W, '1M': CACHE_TTL.history1M };
 
 // GET /api/price-history?symbol=AAPL&from=timestamp&to=timestamp&range=1D
 export async function GET(request: NextRequest) {
   try {
-    await connectToDatabase();
-    
     const { searchParams } = new URL(request.url);
     const symbol = searchParams.get('symbol')?.toUpperCase();
     const range = searchParams.get('range') || '1D'; // 6H, 1D, 1W, 1M, 1Y, 5Y, ALL
     
-    if (!symbol) {
+    if (!symbol || !YAHOO_SYMBOL_MAP[symbol]) {
       return NextResponse.json(
-        { error: 'Symbol parameter is required' },
+        { error: 'A supported symbol parameter is required' },
         { status: 400 }
       );
     }
+
+    // Redis cache of the final, downsampled series
+    const cacheKey = CACHE_KEYS.historyPrefix(symbol, range);
+    try {
+      const hit = await redis.get<{ time: number; price: number }[]>(cacheKey);
+      if (hit && hit.length > 0) return NextResponse.json(hit);
+    } catch (e) {
+      console.error('History cache read failed:', e);
+    }
+
+    await connectToDatabase();
 
     const now = Date.now();
     let startTime: number;
     let endTime: number = now;
     let maxDataPoints: number;
-    let yahooInterval: '1m' | '2m' | '5m' | '15m' | '30m' | '1h' | '1d' | '1wk' = '1d';
+    let yahooInterval: '1m' | '2m' | '5m' | '15m' | '30m' | '1h' | '1d' | '1wk' | '1mo' = '1d';
 
     // Calculate time range and max data points based on range parameter
     switch (range) {
@@ -61,7 +74,7 @@ export async function GET(request: NextRequest) {
       case 'ALL':
         startTime = now - (10 * 365 * 24 * 60 * 60 * 1000); // 10 years
         maxDataPoints = 500;
-        yahooInterval = '1wk';
+        yahooInterval = '1mo';
         break;
       default:
         startTime = now - (24 * 60 * 60 * 1000);
@@ -69,89 +82,47 @@ export async function GET(request: NextRequest) {
         yahooInterval = '5m';
     }
 
-    // First, try to fetch from MongoDB
-    let priceHistory: any[] = await PriceHistoryModel
-      .find({
-        symbol,
-        timestamp: { $gte: startTime, $lte: endTime }
-      })
-      .sort({ timestamp: 1 })
-      .select('timestamp price -_id')
-      .lean();
-
-    // FILTER OUT FUTURE DATA: Ensure we don't return data points from the future (simulation residue)
-    priceHistory = priceHistory.filter(p => p.timestamp <= now);
-
-    // FORCE REAL DATA: If we have ANY data that looks like mock data (jittery) 
-    // or if we're missing more than 20% of the expected points, fetch from real API.
-    const expectedPoints = maxDataPoints * 0.8;
-    
-    // Check for cached data in MongoDB first (data updated in the last 15 minutes is considered fresh for long ranges)
-    const CACHE_FRESHNESS = range === '1D' || range === '6H' ? 5 * 60 * 1000 : 15 * 60 * 1000;
-    const latestPoint = priceHistory.length > 0 ? priceHistory[priceHistory.length - 1].timestamp : 0;
-    const isDataFresh = (now - latestPoint) < CACHE_FRESHNESS;
-
-    // Detect if data is out of bounds or jittery (e.g. AAPL > 250)
-    // Also detect the old $161 fallback prices that don't belong in recent history
-    const isMockData = priceHistory.some(p => (p.price > 250 || p.price < 170) && symbol === 'AAPL' && p.timestamp > (now - 30 * 24 * 60 * 60 * 1000));
-
-    if (!isDataFresh || priceHistory.length < expectedPoints || isMockData || range === '6H') {
-      console.log(`  [API] Refreshing ${symbol} (${range}) with 100% real data...`);
-      
-      let externalData: { timestamp: number, price: number }[] = [];
-      
-      try {
-        // Determine if it's a crypto or stock
-        const isCrypto = ['BTC', 'ETH', 'SOL', 'XRP', 'ADA', 'DOGE', 'MATIC', 'AVAX', 'LINK', 'UNI'].includes(symbol);
-        
-        // Parallel fetch and setup
-        const YahooFinance = await import('yahoo-finance2').then(m => m.default);
-        const yf = new YahooFinance({ suppressNotices: ['ripHistorical', 'yahooSurvey'] });
-
-        if (isCrypto) {
-          externalData = await fetchCryptoHistory(symbol, startTime, endTime);
-        } else {
-          // Internal call to fetchHistoricalData uses its own yf instance, 
-          // but we'll use our instance for consistency if we were calling directly.
-          // For now, we just pass the interval.
-          externalData = await fetchHistoricalData(symbol, startTime, endTime, yahooInterval);
-        }
-
-        if (externalData.length > 0) {
-          // Format for MongoDB
-          const mongoEntries = externalData.map(item => ({
-            symbol,
-            timestamp: item.timestamp,
-            price: item.price
-          }));
-
-          // Backfill MongoDB asynchronously (don't wait for it to return response)
-          // We use upsert to avoid duplicates
-          const bulkOps = mongoEntries.map(entry => ({
-            updateOne: {
-              filter: { symbol, timestamp: entry.timestamp },
-              update: { $set: entry },
-              upsert: true
-            }
-          }));
-          
-          PriceHistoryModel.bulkWrite(bulkOps).catch(e => console.error('Bulk write error:', e));
-          
-          priceHistory = externalData;
-        }
-      } catch (apiError) {
-        console.error('External API fetch failed:', apiError);
-      }
+    // Source of truth: the provider's series at the interval matching the range.
+    // Stored history is mixed-granularity (minute data for recent weeks, sparse
+    // older points, some stale fallback prices), so it is only a fallback.
+    let priceHistory: { timestamp: number; price: number }[] = [];
+    try {
+      priceHistory = isCryptoSymbol(symbol)
+        ? await fetchCryptoHistory(symbol, startTime, endTime)
+        : await fetchHistoricalData(symbol, startTime, endTime, yahooInterval);
+    } catch (apiError) {
+      console.error('External API fetch failed:', apiError);
     }
 
-    // Downsample if needed for performance
-    let result = priceHistory;
-    if (priceHistory.length > maxDataPoints) {
-      const step = Math.ceil(priceHistory.length / maxDataPoints);
-      result = priceHistory.filter((_, index) => 
-        index % step === 0 || index === priceHistory.length - 1
-      );
+    if (priceHistory.length > 0) {
+      const bulkOps = priceHistory.map(entry => ({
+        updateOne: {
+          filter: { symbol, timestamp: entry.timestamp },
+          update: { $set: { symbol, timestamp: entry.timestamp, price: entry.price } },
+          upsert: true,
+        },
+      }));
+      after(() => PriceHistoryModel.bulkWrite(bulkOps, { ordered: false }).then(() => {}, e => console.error('Bulk write error:', e)));
+    } else {
+      priceHistory = await PriceHistoryModel
+        .find({ symbol, timestamp: { $gte: startTime, $lte: endTime } })
+        .sort({ timestamp: 1 })
+        .select('timestamp price -_id')
+        .lean();
     }
+
+    priceHistory = priceHistory
+      .filter(p => p.timestamp >= startTime && p.timestamp <= now && Number.isFinite(p.price) && p.price > 0)
+      .sort((x, y) => x.timestamp - y.timestamp);
+
+    // Resample into equal time buckets (last price per bucket) so points are
+    // evenly spread over time instead of clustering where data is dense.
+    const bucketMs = Math.max(60_000, Math.ceil((endTime - startTime) / maxDataPoints));
+    const buckets = new Map<number, { timestamp: number; price: number }>();
+    for (const p of priceHistory) {
+      buckets.set(Math.floor(p.timestamp / bucketMs), p);
+    }
+    const result = Array.from(buckets.values());
 
     // Convert to expected format
     const formattedResult = result.map(item => ({
@@ -159,6 +130,9 @@ export async function GET(request: NextRequest) {
       price: item.price
     }));
 
+    if (formattedResult.length > 0) {
+      await redis.set(cacheKey, formattedResult, { ex: HISTORY_TTL[range] ?? CACHE_TTL.historyLong }).catch(() => {});
+    }
     return NextResponse.json(formattedResult);
 
   } catch (error) {

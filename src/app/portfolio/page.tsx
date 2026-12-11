@@ -8,7 +8,11 @@ import {
 } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { HoldingsTable } from '@/components/portfolio/holdings-table';
-import { PortfolioCharts } from '@/components/portfolio/portfolio-charts';
+import dynamic from 'next/dynamic';
+import { Skeleton } from '@/components/ui/skeleton';
+
+// recharts is only needed here; load it lazily.
+const PortfolioCharts = dynamic(() => import('@/components/portfolio/portfolio-charts').then((m) => m.PortfolioCharts), { ssr: false, loading: () => <Skeleton className='h-80 w-full' /> });
 
 export default function PortfolioPage() {
   return (

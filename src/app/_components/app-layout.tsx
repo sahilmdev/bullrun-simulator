@@ -8,17 +8,25 @@ import { signOut } from 'next-auth/react';
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const { user, isUserLoading } = useUser();
+  const { user, isUserLoading, userError } = useUser();
   const { isAuthenticated } = useAuth();
 
   React.useEffect(() => {
     if (isUserLoading) return;
 
-    if (!isAuthenticated || !user) {
-      router.replace('/login');
+    // Signed in, but the account no longer exists or the session doesn't match it:
+    // clear the session. Just redirecting would loop, because /login sends
+    // anyone with a session straight back to /.
+    const status = (userError as { status?: number } | null)?.status;
+    if (isAuthenticated && (status === 401 || status === 403 || status === 404)) {
+      signOut({ callbackUrl: '/login' });
       return;
     }
-  }, [user, isUserLoading, isAuthenticated, router]);
+
+    if (!isAuthenticated || (!user && !userError)) {
+      router.replace('/login');
+    }
+  }, [user, userError, isUserLoading, isAuthenticated, router]);
 
   if (isUserLoading || !user) {
     return (

@@ -67,10 +67,16 @@ export function LightweightChart({ data, isPositive, className }: LightweightCha
     });
 
     // Lightweight charts expects time in seconds or string (YYYY-MM-DD)
-    const formattedData = data.map(item => ({
-      time: Math.floor(item.time / 1000) as any,
-      value: item.value,
-    })).sort((a, b) => a.time - b.time);
+    // The library renders timestamps as UTC; shift each one by the viewer's
+    // timezone offset so axis labels and the crosshair show local time.
+    const sorted = data
+      .map(item => {
+        const offsetSec = new Date(item.time).getTimezoneOffset() * 60;
+        return { time: Math.floor(item.time / 1000) - offsetSec, value: item.value };
+      })
+      .sort((a, b) => a.time - b.time);
+    // Strictly increasing times are required; drop duplicates.
+    const formattedData = sorted.filter((p, i) => i === 0 || p.time > sorted[i - 1].time) as any[];
 
     series.setData(formattedData);
     chart.timeScale().fitContent();

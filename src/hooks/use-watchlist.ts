@@ -5,7 +5,6 @@ import { useToast } from '@/hooks/use-toast';
 import { useMemo } from 'react';
 import useSWR, { mutate } from 'swr';
 
-const fetcher = (url: string) => fetch(url).then((res) => res.json());
 
 export function useWatchlist() {
   const { user } = useUser();
@@ -29,7 +28,7 @@ export function useWatchlist() {
       : [...watchlist, symbol];
 
     try {
-      const response = await fetch(`/api/users/${user.email}`, {
+      const response = await fetch(`/api/users/${user.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ watchlist: newWatchlist }),
@@ -40,7 +39,7 @@ export function useWatchlist() {
       }
 
       // Revalidate user data to update UI immediately
-      mutate(`/api/users/${user.email}`);
+      mutate(`/api/users/${user.id}`);
 
       toast({
         title: isWatched ? 'Removed from Watchlist' : 'Added to Watchlist',

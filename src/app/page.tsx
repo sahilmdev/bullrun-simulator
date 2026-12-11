@@ -3,7 +3,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { SummaryCards } from '@/components/dashboard/summary-cards';
 import { MarketOverview } from '@/components/dashboard/market-overview';
-import { AiInsights } from '@/components/dashboard/ai-insights';
+import dynamic from 'next/dynamic';
+import { Skeleton } from '@/components/ui/skeleton';
+
+// Below-the-fold / on-demand: keep it (and the AI action code) out of the first load.
+const AiInsights = dynamic(() => import('@/components/dashboard/ai-insights').then((m) => m.AiInsights), { ssr: false, loading: () => <Skeleton className='h-64 w-full' /> });
 import { Watchlist } from '@/components/dashboard/watchlist';
 import { RecentTrades } from '@/components/dashboard/recent-trades';
 import { useState } from 'react';

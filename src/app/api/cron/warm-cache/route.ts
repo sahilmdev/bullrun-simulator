@@ -1,35 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { redis, CACHE_KEYS, CACHE_TTL } from '@/lib/redis';
-import { fetchAllStockPrices, fetchAllCryptoPrices } from '@/lib/market-fetchers';
+import { refreshPriceCache } from '@/lib/market-fetchers';
+import { isCronAuthorized } from '@/lib/api-auth';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  // Temporary: Disabled for local testing
-  /*
-  const authHeader = req.headers.get('authorization');
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isCronAuthorized(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  */
 
   try {
-    const [stockPrices, cryptoPrices] = await Promise.all([
-      fetchAllStockPrices(),
-      fetchAllCryptoPrices(),
-    ]);
-
-    await Promise.all([
-      redis.set(CACHE_KEYS.stockPrices, stockPrices, { ex: CACHE_TTL.livePrices }),
-      redis.set(CACHE_KEYS.cryptoPrices, cryptoPrices, { ex: CACHE_TTL.livePrices }),
-    ]);
-
-    return NextResponse.json({
-      success: true,
-      timestamp: Date.now(),
-      stocksCount: Object.keys(stockPrices).length,
-      cryptoCount: Object.keys(cryptoPrices).length,
-    });
-  } catch (error: any) {
+    const quotes = await refreshPriceCache();
+    return NextResponse.json({ success: true, timestamp: Date.now(), count: Object.keys(quotes).length });
+  } catch (error) {
     console.error('Cache warmer failed:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Cache warm failed' }, { status: 500 });
   }
 }

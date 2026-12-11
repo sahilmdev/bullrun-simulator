@@ -19,15 +19,13 @@ import { LanguageSelector } from './language-selector';
 import { useSession, signOut } from 'next-auth/react';
 import useSWR from 'swr';
 
-const fetcher = (url: string) => fetch(url).then(r => r.json());
 
 export function MainHeader() {
   const { data: session } = useSession();
   const router = useRouter();
 
   const { data: userData } = useSWR(
-    session?.user?.email ? `/api/users/${session.user.email}` : null,
-    fetcher
+    session?.user?.id ? `/api/users/${session.user.id}` : null
   );
 
   const handleLogout = async () => {

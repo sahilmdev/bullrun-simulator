@@ -3,9 +3,9 @@ import path from 'path';
 
 dotenv.config({ path: path.join(process.cwd(), '.env.local') });
 
-import connectToDatabase from '../lib/mongodb';
-import { PriceHistoryModel } from '../lib/models/schemas';
-import { mockAssets } from '../lib/data';
+import connectToDatabase from '../../lib/mongodb';
+import { PriceHistoryModel } from '../../lib/models/schemas';
+import { mockAssets } from '../../lib/data';
 
 async function nuke() {
   try {

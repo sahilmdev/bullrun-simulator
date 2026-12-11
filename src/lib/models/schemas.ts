@@ -7,7 +7,7 @@ export interface UserDocument extends Omit<User, 'id'> {
 }
 
 const UserSchema = new Schema<UserDocument>({
-  email: { type: String, required: true, unique: true },
+  email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   password: { type: String, required: true },
   fullName: { type: String, required: true },
   avatar: String,
@@ -36,6 +36,8 @@ const UserSchema = new Schema<UserDocument>({
   resetPasswordExpires: Date,
   resetOTP: String,
   resetOTPExpires: Date,
+  resetOTPAttempts: { type: Number, default: 0 },
+  resetOTPRequestedAt: Date,
   lastLoginDate: Date,
   lastDailyBonusDate: Date,
 }, { timestamps: true });

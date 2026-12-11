@@ -13,15 +13,13 @@ import { useAssetPrices } from '@/hooks/use-asset-prices';
 import { useSession } from 'next-auth/react';
 import useSWR from 'swr';
 
-const fetcher = (url: string) => fetch(url).then(r => r.json());
 
 export function HoldingsTable() {
   const { data: session } = useSession();
   const { assets, isLoading: areAssetsLoading } = useAssetPrices();
 
   const { data: portfolio, isLoading: isPortfolioLoading } = useSWR(
-    session?.user?.email ? `/api/users/${session.user.email}/portfolio?mode=simulated` : null,
-    fetcher
+    session?.user?.id ? `/api/users/${session.user.id}/portfolio` : null
   );
 
   if (isPortfolioLoading || areAssetsLoading) {

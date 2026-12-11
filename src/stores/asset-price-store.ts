@@ -1,24 +1,44 @@
 import { create } from 'zustand';
 
+export interface QuoteMeta {
+  change: number;
+  changePercent: number;
+  marketCap?: number;
+}
+
 interface AssetPriceState {
   prices: Record<string, number>;
   previousPrices: Record<string, number>;
+  changes: Record<string, QuoteMeta>;
   lastUpdated: number | null;
-  setPrices: (newPrices: Record<string, number>) => void;
+  setPrices: (newPrices: Record<string, number>, changes?: Record<string, QuoteMeta>) => void;
   getPrice: (symbol: string) => number | null;
+}
+
+function samePrices(a: Record<string, number>, b: Record<string, number>) {
+  const ka = Object.keys(a);
+  if (ka.length !== Object.keys(b).length) return false;
+  return ka.every((k) => a[k] === b[k]);
 }
 
 export const useAssetPriceStore = create<AssetPriceState>((set, get) => ({
   prices: {},
   previousPrices: {},
+  changes: {},
   lastUpdated: null,
 
-  setPrices: (newPrices) =>
-    set((state) => ({
-      previousPrices: { ...state.prices },
-      prices: newPrices,
-      lastUpdated: Date.now(),
-    })),
+  setPrices: (newPrices, changes) =>
+    set((state) => {
+      // Cached responses often repeat the same prices; skip the update so
+      // subscribers don't re-render for nothing.
+      if (state.lastUpdated !== null && samePrices(state.prices, newPrices)) return state;
+      return {
+        previousPrices: state.prices,
+        prices: newPrices,
+        changes: changes ?? state.changes,
+        lastUpdated: Date.now(),
+      };
+    }),
 
   getPrice: (symbol) => get().prices[symbol] ?? null,
 }));

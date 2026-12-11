@@ -2,40 +2,46 @@ import { NextRequest, NextResponse } from 'next/server';
 import { hash } from 'bcryptjs';
 import connectToDatabase from '@/lib/mongodb';
 import { UserModel, PortfolioModel } from '@/lib/models/schemas';
+import { validatePassword } from '@/lib/password';
+import { rateLimit, clientIp } from '@/lib/rate-limit';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const STARTING_BALANCE = 10000;
 
 export async function POST(request: NextRequest) {
   try {
-    const { email, password, fullName } = await request.json();
+    if (!(await rateLimit(`signup:${clientIp(request)}`, 5, 3600))) {
+      return NextResponse.json({ error: 'Too many sign-ups from this network. Try again later.' }, { status: 429 });
+    }
+
+    const body = await request.json().catch(() => ({}));
+    const email = typeof body.email === 'string' ? body.email.toLowerCase().trim() : '';
+    const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : '';
+    const password = body.password;
 
     if (!email || !password || !fullName) {
-      return NextResponse.json(
-        { error: 'Missing required fields' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
+    if (!EMAIL_RE.test(email) || email.length > 254) {
+      return NextResponse.json({ error: 'Please enter a valid email address' }, { status: 400 });
+    }
+    if (fullName.length > 80) {
+      return NextResponse.json({ error: 'Name is too long' }, { status: 400 });
+    }
+    const pwError = validatePassword(password);
+    if (pwError) return NextResponse.json({ error: pwError }, { status: 400 });
 
     await connectToDatabase();
-
-    // Check if user already exists
-    const existingUser = await UserModel.findOne({ email });
-    
-    if (existingUser) {
-      return NextResponse.json(
-        { error: 'User already exists' },
-        { status: 409 }
-      );
+    if (await UserModel.exists({ email })) {
+      return NextResponse.json({ error: 'An account with this email already exists' }, { status: 409 });
     }
 
-    // Hash password
-    const hashedPassword = await hash(password, 12);
-
-    // Create user with initial balance history
     const user = await UserModel.create({
       email,
-      password: hashedPassword,
+      password: await hash(password, 12),
       fullName,
-      cashBalance: 10000,
-      portfolioValue: 0,
+      cashBalance: STARTING_BALANCE,
+      portfolioValue: STARTING_BALANCE,
       totalReturn: 0,
       totalReturnPercent: 0,
       badgeIds: [],
@@ -43,31 +49,22 @@ export async function POST(request: NextRequest) {
       themePreference: 'system',
       balanceHistory: [{
         type: 'initial',
-        amount: 10000,
+        amount: STARTING_BALANCE,
         description: 'Starting balance',
         reference: 'signup',
-        balanceAfter: 10000,
+        balanceAfter: STARTING_BALANCE,
         createdAt: new Date(),
       }],
     });
 
-    // Create initial portfolio
-    await PortfolioModel.create({
-      userId: user._id.toString(),
-      mode: 'simulated',
-      holdings: [],
-    });
+    await PortfolioModel.create({ userId: user._id.toString(), mode: 'simulated', holdings: [] });
 
-    return NextResponse.json({
-      id: user._id.toString(),
-      email: user.email,
-      fullName: user.fullName,
-    }, { status: 201 });
-  } catch (error) {
+    return NextResponse.json({ id: user._id.toString(), email: user.email, fullName: user.fullName }, { status: 201 });
+  } catch (error: any) {
+    if (error?.code === 11000) {
+      return NextResponse.json({ error: 'An account with this email already exists' }, { status: 409 });
+    }
     console.error('Error creating user:', error);
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

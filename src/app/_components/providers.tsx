@@ -10,6 +10,13 @@ import { TradingTutorial } from '@/components/shared/trading-tutorial';
 import { Toaster } from '@/components/ui/toaster';
 import { usePathname } from 'next/navigation';
 import { AppLayout } from './app-layout';
+import { usePricePoller } from '@/hooks/use-asset-prices';
+
+// Single live-price poller for the whole app (see usePricePoller).
+function PricePoller() {
+  usePricePoller();
+  return null;
+}
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -28,7 +35,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
             {isAuthPage ? (
               children
             ) : (
-              <AppLayout>{children}</AppLayout>
+              <>
+                <PricePoller />
+                <AppLayout>{children}</AppLayout>
+              </>
             )}
             <KeyboardShortcutsModal />
             <TradingTutorial />

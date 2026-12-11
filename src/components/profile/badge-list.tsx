@@ -53,7 +53,6 @@ interface BadgeListProps {
   userBadges: string[];
 }
 
-const fetcher = (url: string) => fetch(url).then(r => r.json());
 
 const iconMap: { [key: string]: React.FC<LucideProps> } = {
   PocketKnife,
@@ -87,7 +86,7 @@ const iconMap: { [key: string]: React.FC<LucideProps> } = {
 };
 
 export function BadgeList({ userBadges }: BadgeListProps) {
-  const { data: badges, isLoading } = useSWR<Badge[]>('/api/badges', fetcher);
+  const { data: badges, isLoading } = useSWR<Badge[]>('/api/badges');
 
   if (isLoading) {
     return (

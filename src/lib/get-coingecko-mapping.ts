@@ -8,7 +8,7 @@ import { redis, CACHE_KEYS, CACHE_TTL } from './redis';
  */
 export async function getCoinGeckoMapping(): Promise<Record<string, string>> {
   // Try Redis cache first
-  const cached = await redis.get<Record<string, string>>(CACHE_KEYS.coingeckoMapping);
+  const cached = await redis.get<Record<string, string>>(CACHE_KEYS.coingeckoMapping).catch(() => null);
   if (cached) return cached;
 
   await connectToDatabase();
@@ -39,7 +39,7 @@ export async function getCoinGeckoMapping(): Promise<Record<string, string>> {
   }
 
   // Cache in Redis for 24 hours
-  await redis.set(CACHE_KEYS.coingeckoMapping, mapping, { ex: CACHE_TTL.coingeckoMapping });
+  await redis.set(CACHE_KEYS.coingeckoMapping, mapping, { ex: CACHE_TTL.coingeckoMapping }).catch(() => {});
 
   return mapping;
 }

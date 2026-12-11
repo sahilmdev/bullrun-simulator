@@ -19,7 +19,10 @@ import { useWatchlist } from '@/hooks/use-watchlist';
 import { Star, CheckCircle2, Circle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAssetPrices } from '@/hooks/use-asset-prices';
-import { WatchlistComparison } from '@/components/dashboard/watchlist-comparison';
+import dynamic from 'next/dynamic';
+
+// Pulls in lightweight-charts; only loaded when a comparison is shown.
+const WatchlistComparison = dynamic(() => import('@/components/dashboard/watchlist-comparison').then((m) => m.WatchlistComparison), { ssr: false });
 
 
 export default function WatchlistPage() {

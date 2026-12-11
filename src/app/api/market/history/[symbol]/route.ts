@@ -111,7 +111,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ symb
   const range = (req.nextUrl.searchParams.get('range') ?? '1M') as Range;
   const cacheKey = CACHE_KEYS.historyPrefix(symbol, range);
 
-  const cached = await redis.get<Candle[]>(cacheKey);
+  const cached = await redis.get<Candle[]>(cacheKey).catch(() => null);
   if (cached) return NextResponse.json({ data: cached, cached: true });
 
   let candles: Candle[];
@@ -124,6 +124,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ symb
     candles = await fetchYahooHistory(symbol, range);
   }
 
-  await redis.set(cacheKey, candles, { ex: RANGE_TTL[range] });
+  await redis.set(cacheKey, candles, { ex: RANGE_TTL[range] }).catch(() => {});
   return NextResponse.json({ data: candles, cached: false });
 }

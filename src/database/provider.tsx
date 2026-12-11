@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, ReactNode, useState, useEffect } from 'react';
 import { useSession, SessionProvider } from 'next-auth/react';
-import useSWR from 'swr';
+import useSWR, { SWRConfig } from 'swr';
 
 export interface DBUser {
   id: string;
@@ -26,7 +26,13 @@ interface DatabaseContextState {
 
 export const DatabaseContext = createContext<DatabaseContextState | undefined>(undefined);
 
-const fetcher = (url: string) => fetch(url).then((res) => res.json());
+/** App-wide SWR fetcher: every useSWR(key) in the app uses this. */
+export const fetcher = async (url: string) => {
+  const res = await fetch(url);
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw Object.assign(new Error(data?.error || `Request failed: ${res.status}`), { status: res.status });
+  return data;
+};
 
 /**
  * DatabaseProvider manages user authentication state via NextAuth
@@ -38,7 +44,7 @@ export const DatabaseProvider: React.FC<{ children: ReactNode }> = ({ children }
   
   // Fetch user data from MongoDB when authenticated
   const { data: userData, error } = useSWR<DBUser>(
-    session?.user?.email ? `/api/users/${session.user.email}` : null,
+    session?.user?.id ? `/api/users/${session.user.id}` : null,
     fetcher,
     { 
       revalidateOnFocus: false,
@@ -65,8 +71,10 @@ export const DatabaseProvider: React.FC<{ children: ReactNode }> = ({ children }
  */
 export const AppDatabaseProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   return (
-    <SessionProvider>
-      <DatabaseProvider>{children}</DatabaseProvider>
+    <SessionProvider refetchOnWindowFocus={false}>
+      <SWRConfig value={{ fetcher, dedupingInterval: 10000, errorRetryCount: 2 }}>
+        <DatabaseProvider>{children}</DatabaseProvider>
+      </SWRConfig>
     </SessionProvider>
   );
 };

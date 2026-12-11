@@ -1,255 +1,150 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import connectToDatabase from '@/lib/mongodb';
-import { UserModel, PortfolioModel, TradeModel, AssetModel } from '@/lib/models/schemas';
-import { authOptions } from '@/lib/auth.config';
 import mongoose from 'mongoose';
+import { UserModel, PortfolioModel, TradeModel, AssetModel } from '@/lib/models/schemas';
+import { requireOwner, errorResponse, ApiError } from '@/lib/api-auth';
+import { getServerPrice, getCachedQuotes } from '@/lib/market-fetchers';
+import { checkAndAwardBadges } from '@/lib/badges-server';
 
-// POST /api/users/[id]/execute-trade - Execute a buy or sell trade
-export async function POST(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+const MAX_QTY = 1e9;
+const EPS = 1e-9;
+
+// POST /api/users/[id]/execute-trade - Execute a buy or sell at the server's live price
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const session = await getServerSession(authOptions);
-    
-    if (!session?.user?.email) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-    
-    await connectToDatabase();
-    
     const { id } = await params;
-    const body = await request.json();
-    const { assetSymbol, assetType, quantity, price, orderType, mode = 'simulated' } = body;
-    
-    if (!assetSymbol || !quantity || !price || !orderType) {
-      return NextResponse.json(
-        { error: 'Missing required fields' },
-        { status: 400 }
-      );
+    const owner = await requireOwner(id);
+    const userId = owner._id.toString();
+
+    const body = await request.json().catch(() => null);
+    const assetSymbol = typeof body?.assetSymbol === 'string' ? body.assetSymbol.toUpperCase() : '';
+    const orderType = body?.orderType;
+    const quantity = Number(body?.quantity);
+
+    if (!assetSymbol || (orderType !== 'buy' && orderType !== 'sell')) {
+      throw new ApiError(400, 'Missing or invalid fields');
     }
-    
+    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > MAX_QTY) {
+      throw new ApiError(400, 'Quantity must be a positive number');
+    }
+
+    const asset = await AssetModel.findOne({ symbol: assetSymbol }, { symbol: 1, type: 1 }).lean();
+    if (!asset) throw new ApiError(404, 'Unknown asset');
+
+    // Never trust a client-supplied price.
+    const price = await getServerPrice(assetSymbol);
+    if (!price) throw new ApiError(503, 'Live price unavailable right now. Please try again shortly.');
     const totalAmount = quantity * price;
-    
-    // Use MongoDB transaction for atomicity
+
     const mongoSession = await mongoose.startSession();
-    
     try {
       await mongoSession.withTransaction(async () => {
-        // Get user document - handle both email and ObjectId
-        const user = id.includes('@')
-          ? await UserModel.findOne({ email: id }).session(mongoSession)
-          : await UserModel.findById(id).session(mongoSession);
-        if (!user) {
-          throw new Error('User not found');
-        }
-        
-        // Ensure cashBalance exists and is a valid number
-        let currentBalance = typeof user.cashBalance === 'number' ? user.cashBalance : 0;
-        
-        // Check if user has enough balance for buy
-        if (orderType === 'buy') {
-          if (currentBalance <= 0) {
-            throw new Error('Insufficient balance. Please add funds to your account.');
-          }
-          if (currentBalance < totalAmount) {
-            throw new Error(`Insufficient funds. You have $${currentBalance.toFixed(2)} but need $${totalAmount.toFixed(2)}.`);
-          }
-          currentBalance -= totalAmount;
-        }
-        
-        // Get or create portfolio
-        let portfolio = await PortfolioModel.findOne({ 
-          userId: user._id, 
-          mode 
-        }).session(mongoSession);
-        
-        if (!portfolio) {
-          portfolio = new PortfolioModel({
-            userId: user._id,
-            mode,
-            holdings: [],
-          });
-        }
-        
-        // Clone holdings array to avoid mutation issues
-        let holdings = (portfolio.holdings || []).map(h => ({
+        const user = await UserModel.findById(userId, { cashBalance: 1, cashEarned: 1, maxPortfolioValue: 1 }).session(mongoSession);
+        if (!user) throw new ApiError(404, 'User not found');
+        let cash = typeof user.cashBalance === 'number' ? user.cashBalance : 0;
+
+        let portfolio = await PortfolioModel.findOne({ userId, mode: 'simulated' }).session(mongoSession);
+        if (!portfolio) portfolio = new PortfolioModel({ userId, mode: 'simulated', holdings: [] });
+
+        const holdings = (portfolio.holdings || []).map((h) => ({
           assetSymbol: h.assetSymbol,
           quantity: h.quantity,
           avgBuyPrice: h.avgBuyPrice,
         }));
-        
-        if (orderType === 'buy') {
-          // Find existing holding
-          const existingHoldingIndex = holdings.findIndex(
-            h => h.assetSymbol === assetSymbol
-          );
-          
-          if (existingHoldingIndex >= 0) {
-            // Update existing holding
-            const holding = holdings[existingHoldingIndex];
-            const newQuantity = holding.quantity + quantity;
-            const newAvgBuyPrice = 
-              ((holding.avgBuyPrice * holding.quantity) + totalAmount) / newQuantity;
-            
-            holdings[existingHoldingIndex] = {
-              assetSymbol: assetSymbol,
-              quantity: newQuantity,
-              avgBuyPrice: newAvgBuyPrice,
-            };
-          } else {
-            // Add new holding
-            holdings.push({
-              assetSymbol: assetSymbol,
-              quantity: quantity,
-              avgBuyPrice: price,
-            });
-          }
-        } else if (orderType === 'sell') {
-          // Find holding to sell
-          const holdingIndex = holdings.findIndex(h => h.assetSymbol === assetSymbol);
-          
-          if (holdingIndex === -1) {
-            throw new Error('You do not own this asset to sell.');
-          }
-          
-          const holding = holdings[holdingIndex];
-          
-          if (holding.quantity < quantity) {
-            throw new Error('You cannot sell more than you own.');
-          }
-          
-          // Update balance and track realized profit for "Cash Earned" badge
-          const realizedProfit = (price - holding.avgBuyPrice) * quantity;
-          const currentCashEarned = typeof user.cashEarned === 'number' ? user.cashEarned : 0;
-          const newCashEarned = realizedProfit > 0 ? currentCashEarned + realizedProfit : currentCashEarned;
+        const idx = holdings.findIndex((h) => h.assetSymbol === assetSymbol);
+        let realizedProfit = 0;
 
-          await UserModel.findByIdAndUpdate(
-            user._id,
-            { 
-              cashBalance: currentBalance + totalAmount,
-              cashEarned: newCashEarned
-            },
-            { session: mongoSession }
-          );
-          currentBalance += totalAmount;
-          
-          // Update or remove holding
-          if (holding.quantity === quantity) {
-            holdings.splice(holdingIndex, 1);
+        if (orderType === 'buy') {
+          if (cash + EPS < totalAmount) {
+            throw new ApiError(400, `Insufficient funds. You have $${cash.toFixed(2)} but need $${totalAmount.toFixed(2)}.`);
+          }
+          cash -= totalAmount;
+          if (idx >= 0) {
+            const h = holdings[idx];
+            const q = h.quantity + quantity;
+            holdings[idx] = { ...h, quantity: q, avgBuyPrice: (h.avgBuyPrice * h.quantity + totalAmount) / q };
           } else {
-            holdings[holdingIndex] = {
-              assetSymbol: holding.assetSymbol,
-              quantity: holding.quantity - quantity,
-              avgBuyPrice: holding.avgBuyPrice,
-            };
+            holdings.push({ assetSymbol, quantity, avgBuyPrice: price });
           }
         } else {
-          // Update user balance for buy orders
-          await UserModel.findByIdAndUpdate(
-            user._id,
-            { cashBalance: currentBalance },
-            { session: mongoSession }
-          );
+          if (idx === -1) throw new ApiError(400, 'You do not own this asset to sell.');
+          const h = holdings[idx];
+          if (h.quantity + EPS < quantity) throw new ApiError(400, 'You cannot sell more than you own.');
+          realizedProfit = (price - h.avgBuyPrice) * quantity;
+          cash += totalAmount;
+          const remaining = h.quantity - quantity;
+          if (remaining <= EPS) holdings.splice(idx, 1);
+          else holdings[idx] = { ...h, quantity: remaining };
         }
-        
-        // Calculate updated portfolio value and total return
-        // Fetch current prices for all holdings
-        const uniqueSymbols = holdings.map(h => h.assetSymbol);
-        const currentAssets = await AssetModel.find({
-          symbol: { $in: uniqueSymbols }
-        }).lean();
-        
-        const assetPriceMap = new Map(
-          currentAssets.map(a => [a.symbol, a.price])
-        );
-        
-        // Calculate portfolio value: cash + current value of all holdings
-        let portfolioValue = currentBalance;
-        let totalCost = 0;
-        
-        for (const holding of holdings) {
-          const currentPrice = assetPriceMap.get(holding.assetSymbol) || holding.avgBuyPrice;
-          const currentValue = holding.quantity * currentPrice;
-          const cost = holding.quantity * holding.avgBuyPrice;
-          
-          portfolioValue += currentValue;
-          totalCost += cost;
+
+        // Value holdings at live prices where available (falls back to cost basis).
+        let quotes: Record<string, { price: number }> = {};
+        try { quotes = (await getCachedQuotes()) || {}; } catch {}
+        quotes[assetSymbol] = { price };
+        let holdingsValue = 0;
+        let costBasis = 0;
+        for (const h of holdings) {
+          holdingsValue += h.quantity * (quotes[h.assetSymbol]?.price ?? h.avgBuyPrice);
+          costBasis += h.quantity * h.avgBuyPrice;
         }
-        
-        // Calculate total return
-        const totalReturn = portfolioValue - totalCost - currentBalance;
-        const totalReturnPercent = totalCost > 0 ? (totalReturn / totalCost) * 100 : 0;
-        
-        // Track max portfolio value for "Comeback Kid" badge
-        const maxPortfolioValue = Math.max(user.maxPortfolioValue || 0, portfolioValue);
-        
-        // Create balance history entry for this trade
-        const tradeDescription = `${orderType === 'buy' ? 'Bought' : 'Sold'} ${quantity} ${assetSymbol} @ $${price}`;
-        const transactionAmount = orderType === 'buy' ? -totalAmount : totalAmount;
-        
-        const balanceHistory = user.balanceHistory || [];
-        balanceHistory.push({
-          type: 'trade',
-          amount: transactionAmount,
-          description: tradeDescription,
-          reference: assetSymbol,
-          balanceAfter: currentBalance,
-          createdAt: new Date(),
-        });
-        
-        // Update user portfolio metrics with actual _id
-        await UserModel.findByIdAndUpdate(
-          user._id,
-          { 
-            cashBalance: currentBalance,
-            portfolioValue,
-            totalReturn,
-            totalReturnPercent,
-            maxPortfolioValue,
-            balanceHistory,
+        const portfolioValue = cash + holdingsValue;
+        const totalReturn = holdingsValue - costBasis; // unrealized P/L on open positions
+        const totalReturnPercent = costBasis > 0 ? (totalReturn / costBasis) * 100 : 0;
+
+        await UserModel.updateOne(
+          { _id: userId },
+          {
+            $set: {
+              cashBalance: cash,
+              portfolioValue,
+              totalReturn,
+              totalReturnPercent,
+              maxPortfolioValue: Math.max(user.maxPortfolioValue || 0, portfolioValue),
+            },
+            ...(realizedProfit > 0 ? { $inc: { cashEarned: realizedProfit } } : {}),
+            $push: {
+              balanceHistory: {
+                $each: [{
+                  type: 'trade',
+                  amount: orderType === 'buy' ? -totalAmount : totalAmount,
+                  description: `${orderType === 'buy' ? 'Bought' : 'Sold'} ${quantity} ${assetSymbol} @ $${price.toFixed(2)}`,
+                  reference: assetSymbol,
+                  balanceAfter: cash,
+                  createdAt: new Date(),
+                }],
+                $slice: -500,
+              },
+            },
           },
           { session: mongoSession }
         );
-        
-        // Update portfolio
+
         portfolio.holdings = holdings;
         await portfolio.save({ session: mongoSession });
-        
-        // Create trade record
+
         await TradeModel.create(
-          [{
-            userId: user._id,
-            mode,
-            assetSymbol,
-            assetType: assetType || 'stock',
-            quantity,
-            orderType,
-            price,
-            totalAmount,
-            timestamp: new Date(),
-          }],
+          [{ userId, mode: 'simulated', assetSymbol, assetType: asset.type, quantity, orderType, price, totalAmount, timestamp: new Date() }],
           { session: mongoSession }
         );
       });
-      
+    } finally {
       await mongoSession.endSession();
-      
-      return NextResponse.json({ 
-        success: true,
-        message: `Successfully ${orderType === 'buy' ? 'purchased' : 'sold'} ${quantity} ${assetSymbol}`
-      });
-      
-    } catch (error) {
-      await mongoSession.endSession();
-      throw error;
     }
-    
+
+    let newBadges: Awaited<ReturnType<typeof checkAndAwardBadges>> = [];
+    try {
+      newBadges = await checkAndAwardBadges(userId);
+    } catch (e) {
+      console.error('Badge check failed after trade:', e);
+    }
+
+    return NextResponse.json({
+      success: true,
+      price,
+      totalAmount,
+      newBadges,
+      message: `Successfully ${orderType === 'buy' ? 'bought' : 'sold'} ${quantity} ${assetSymbol} at $${price.toFixed(2)}`,
+    });
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to execute trade' },
-      { status: 500 }
-    );
+    return errorResponse(error, 'Failed to execute trade');
   }
 }

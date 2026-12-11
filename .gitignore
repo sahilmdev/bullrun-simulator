@@ -36,10 +36,6 @@ next-env.d.ts
 
 .genkit/*
 
-# firebase
-firebase-debug.log
-firestore-debug.log
-
 # custom ignores
 studio_api.json
 env files.txt
@@ -49,8 +45,4 @@ env files.txt
 *.env.*
 .env.local
 
-# ignore studio config folder only
-.studio/
-
-
-.vercel
+admincreads.txt

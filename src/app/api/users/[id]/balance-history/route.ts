@@ -1,43 +1,22 @@
-// GET /api/users/[id]/balance-history - Get user's balance transaction history
+// GET /api/users/[id]/balance-history - The signed-in user's balance transactions
 import { NextRequest, NextResponse } from 'next/server';
-import connectToDatabase from '@/lib/mongodb';
-import { UserModel } from '@/lib/models/schemas';
+import { requireOwner, errorResponse } from '@/lib/api-auth';
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    await connectToDatabase();
     const { id } = await params;
-
-    // Try to find user by email first, then by ObjectId
-    let user = await UserModel.findOne({ email: id }).select('balanceHistory cashBalance cashEarned').lean();
-    if (!user) {
-      user = await UserModel.findById(id).select('balanceHistory cashBalance cashEarned').lean();
-    }
-
-    if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
-    }
-
-    // Return balance history transactions
-    const balanceHistory = user.balanceHistory || [];
-
+    const user = await requireOwner(id);
+    const transactions = [...(user.balanceHistory || [])]
+      .map((t: any) => (t.toObject ? t.toObject() : t))
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     return NextResponse.json({
-      userId: user._id,
+      userId: user._id.toString(),
       currentBalance: user.cashBalance,
       totalEarned: user.cashEarned || 0,
       initialBalance: 10000,
-      transactions: balanceHistory.sort((a: any, b: any) => 
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      ),
+      transactions,
     });
   } catch (error) {
-    console.error('Error fetching balance history:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch balance history' },
-      { status: 500 }
-    );
+    return errorResponse(error, 'Failed to fetch balance history');
   }
 }

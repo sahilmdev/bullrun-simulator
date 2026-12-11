@@ -23,7 +23,6 @@ import { LanguageSelector } from './language-selector';
 
 import { useTranslation } from '@/contexts/translation-context';
 
-const fetcher = (url: string) => fetch(url).then(r => r.json());
 
 export function CollapsibleSidebar() {
   const pathname = usePathname();
@@ -33,8 +32,7 @@ export function CollapsibleSidebar() {
   const [isExpanded, setIsExpanded] = useState(false);
 
   const { data: userData } = useSWR(
-    session?.user?.email ? `/api/users/${session.user.email}` : null,
-    fetcher
+    session?.user?.id ? `/api/users/${session.user.id}` : null
   );
 
   const handleLogout = async () => {
