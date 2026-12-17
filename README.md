@@ -20,10 +20,9 @@ Master the market risk-free with our realistic trading simulator! Practice tradi
 - Earn badges for trading achievements
 - AI-powered insights and market analysis
 - Watchlist feature to track your favorite assets
-- Rule Book with guides and tutorials
+- Rule Book (`/guide`) and a first-login tour
 
 ### Global Support
-- Multiple language support (English, Spanish, French, German, Chinese)
 - Dark/light/system theme options
 - Responsive design for all devices
 

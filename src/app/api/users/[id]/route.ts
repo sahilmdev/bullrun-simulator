@@ -15,6 +15,7 @@ function serialize(user: any) {
     avatar: user.avatar,
     cashBalance: user.cashBalance,
     cashEarned: user.cashEarned || 0,
+    netContributions: user.netContributions ?? 10000,
     portfolioValue: user.portfolioValue,
     maxPortfolioValue: user.maxPortfolioValue || 0,
     totalReturn: user.totalReturn,

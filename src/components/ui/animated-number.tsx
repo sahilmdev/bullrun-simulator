@@ -59,7 +59,7 @@ export function AnimatedNumber({
   });
 
   return (
-    <span className={cn('number-display value-transition', className)}>
+    <span className={cn('tabular-nums value-transition', className)}>
       {prefix}{formattedValue}{suffix}
     </span>
   );

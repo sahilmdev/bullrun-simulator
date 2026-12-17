@@ -2,13 +2,14 @@
 
 import * as React from 'react';
 import { ThemeProvider } from '@/components/shared/theme-provider';
-import { TranslationProvider } from '@/contexts/translation-context';
 import { AppDatabaseProvider } from '@/database/provider';
 import { KeyboardShortcutsProvider } from '@/components/shared/keyboard-shortcuts-provider';
 import { KeyboardShortcutsModal } from '@/components/shared/keyboard-shortcuts-modal';
+import { Tour } from '@/components/shared/tour';
 import { TradingTutorial } from '@/components/shared/trading-tutorial';
 import { Toaster } from '@/components/ui/toaster';
 import { usePathname } from 'next/navigation';
+import { GuideShell } from '@/app/guide/guide-shell';
 import { AppLayout } from './app-layout';
 import { usePricePoller } from '@/hooks/use-asset-prices';
 
@@ -31,11 +32,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
       enableSystem
       disableTransitionOnChange
     >
-      <TranslationProvider>
         <AppDatabaseProvider>
           <KeyboardShortcutsProvider>
             {isStandalonePage ? (
               children
+            ) : pathname === '/guide' ? (
+              <GuideShell>{children}</GuideShell>
             ) : (
               <>
                 <PricePoller />
@@ -43,11 +45,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
               </>
             )}
             <KeyboardShortcutsModal />
-            {!isStandalonePage && <TradingTutorial />}
+            {!isStandalonePage && (
+              <>
+                <TradingTutorial />
+                <Tour />
+              </>
+            )}
             <Toaster />
           </KeyboardShortcutsProvider>
         </AppDatabaseProvider>
-      </TranslationProvider>
     </ThemeProvider>
   );
 }

@@ -74,6 +74,8 @@ let r = await anon.req('/');
 check('Signed-out visit to / redirects to /login', r.status === 307 && String(r.headers.get('location')).includes('/login'), `status ${r.status}`);
 r = await anon.req('/login');
 check('/login page renders', r.status === 200, `status ${r.status}`);
+r = await anon.req('/guide');
+check('/guide is public', r.status === 200, `status ${r.status}`);
 
 // --- Market data
 let t0 = Date.now();

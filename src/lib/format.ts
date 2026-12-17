@@ -35,6 +35,12 @@ export function formatQuantity(n: number | null | undefined) {
   return qty.format(Number(finite(n).toPrecision(12)));
 }
 
+/** Signed money: +$658.57 / -$20.47. */
+export function formatSignedUSD(n: number | null | undefined) {
+  const v = finite(n);
+  return (v > 0 ? '+' : '') + usd2.format(v);
+}
+
 /** Signed percentage: +1.23% / -0.40%. */
 export function formatPercent(n: number | null | undefined) {
   const v = finite(n);

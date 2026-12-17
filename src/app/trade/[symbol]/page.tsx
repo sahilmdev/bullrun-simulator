@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -47,7 +46,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { mutate } from 'swr';
 import { showBadgeToasts } from '@/lib/badge-service';
 import useSWR from 'swr';
-import { formatUSD } from '@/lib/format';
+import { formatPrice, formatQuantity, formatUSD } from '@/lib/format';
 
 
 type Duration = '6H' | '1D' | '1W' | '1M' | '1Y' | '5Y' | 'ALL';
@@ -271,19 +270,19 @@ export default function TradePage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Button variant="ghost" asChild>
-            <Link href="/"><ArrowLeft className="mr-2 h-4 w-4" /> Back to Dashboard</Link>
+        <Button variant="ghost" size="sm" className="-ml-3" asChild>
+            <Link href="/trade"><ArrowLeft /> All assets</Link>
         </Button>
       </div>
-      <div className="flex items-center gap-4">
-        <h1 className="text-2xl font-semibold">
+      <div className="flex items-center gap-2 sm:gap-3">
+        <h1 className="text-2xl md:text-3xl">
           {asset!.name} ({asset!.symbol})
         </h1>
-        <Badge variant={asset!.type === 'crypto' ? 'secondary' : 'outline'}>
-          {asset!.type}
+        <Badge variant="outline" className="hidden sm:inline-flex">
+          {asset!.type === 'crypto' ? 'Crypto' : 'Stock'}
         </Badge>
-        <Button variant="ghost" size="icon" onClick={() => toggleWatchlist(symbol)} title={isWatched ? 'Remove from watchlist' : 'Add to watchlist'} aria-label={`${isWatched ? 'Remove' : 'Add'} ${symbol} ${isWatched ? 'from' : 'to'} watchlist`} aria-pressed={isWatched}>
-          <Star className={cn("h-5 w-5", isWatched ? "fill-yellow-400 text-yellow-500" : "text-muted-foreground")} />
+        <Button data-tour="watch" variant="ghost" size="icon" className="shrink-0" onClick={() => toggleWatchlist(symbol)} title={isWatched ? 'Remove from watchlist' : 'Add to watchlist'} aria-label={`${isWatched ? 'Remove' : 'Add'} ${symbol} ${isWatched ? 'from' : 'to'} watchlist`} aria-pressed={isWatched}>
+          <Star className={cn("h-5 w-5", isWatched ? "fill-amber-400 text-amber-500" : "text-muted-foreground")} />
         </Button>
       </div>
 
@@ -292,14 +291,14 @@ export default function TradePage() {
           <Card>
             <CardHeader>
               <div className="flex items-baseline gap-2">
-                 <CardTitle className="text-3xl font-bold font-mono">
-                  ${livePrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                 <CardTitle className="font-wide text-3xl tabular-nums">
+                  {formatPrice(livePrice)}
                 </CardTitle>
-                 <p className={cn("font-mono text-sm font-semibold", isPositiveChange ? 'text-green-600' : 'text-red-600')}>
+                 <p className={cn("text-base font-semibold tabular-nums", isPositiveChange ? 'text-gain' : 'text-loss')}>
                     {isPositiveChange ? '+' : ''}{changePercent.toFixed(2)}% ({duration})
                 </p>
               </div>
-              <CardDescription>Live Price Chart</CardDescription>
+              <CardDescription>Live price</CardDescription>
             </CardHeader>
             <CardContent>
               <div className='h-96 w-full'>
@@ -310,9 +309,9 @@ export default function TradePage() {
                  )}
               </div>
               <div className="mt-4 flex justify-center">
-                <ToggleGroup type="single" value={duration} onValueChange={(value: Duration) => value && setDuration(value)}>
+                <ToggleGroup type="single" aria-label="Chart range" value={duration} onValueChange={(value: Duration) => value && setDuration(value)}>
                   {(['6H', '1D', '1W', '1M', '1Y', '5Y', 'ALL'] as Duration[]).map(d => (
-                    <ToggleGroupItem key={d} value={d} aria-label={`Select ${d}`}>
+                    <ToggleGroupItem key={d} value={d} aria-label={`Select ${d}`} className="px-2 sm:px-3">
                       {d}
                     </ToggleGroupItem>
                   ))}
@@ -323,10 +322,10 @@ export default function TradePage() {
         </div>
 
         <div className="lg:col-span-1">
-          <Card>
+          <Card data-tour="order">
             <CardHeader>
               <CardTitle>Trade</CardTitle>
-              <CardDescription>Execute buy or sell orders for {asset!.symbol}.</CardDescription>
+              <CardDescription>Orders fill at the live market price.</CardDescription>
             </CardHeader>
             <CardContent>
               <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -336,7 +335,7 @@ export default function TradePage() {
                 </TabsList>
                 <TabsContent value="buy" className="mt-4 space-y-4">
                    <div className="space-y-2">
-                    <Label htmlFor="quantity-buy">Quantity <span className="text-xs text-muted-foreground">(fractional allowed · {formatUSD(userData?.cashBalance ?? 0)} available)</span></Label>
+                    <Label htmlFor="quantity-buy">Quantity</Label>
                     <Input 
                       id="quantity-buy" 
                       type="number" 
@@ -345,27 +344,38 @@ export default function TradePage() {
                       onChange={e => setQuantity(e.target.value)}
                       step="any"
                       min="0"
+                      inputMode="decimal"
+                      aria-describedby="buy-hint"
                     />
+                    <p id="buy-hint" className="text-sm text-muted-foreground tabular-nums">{formatUSD(userData?.cashBalance ?? 0)} available. Fractions allowed.</p>
                   </div>
                   <div className="space-y-2">
-                    <Label>Estimated Total</Label>
-                    <div className="text-2xl font-bold font-mono">${estimatedTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                    <p className="text-sm font-medium">Estimated total</p>
+                    <p className="text-2xl font-semibold tabular-nums">{formatUSD(estimatedTotal)}</p>
                   </div>
                   <Button className="w-full" onClick={handleTrade} disabled={isTrading}>
-                    {isTrading ? 'Executing...' : 'Review Buy Order'}
+                    {isTrading ? 'Executing...' : 'Review buy order'}
                   </Button>
                 </TabsContent>
                  <TabsContent value="sell" className="mt-4 space-y-4">
                    <div className="space-y-2">
-                    <Label htmlFor="quantity-sell">Quantity <span className="text-xs text-muted-foreground">(you own {ownedQuantity.toLocaleString('en-US', { maximumFractionDigits: 8 })})</span></Label>
-                    <Input id="quantity-sell" type="number" step="any" min="0" placeholder="0" value={quantity} onChange={e => setQuantity(e.target.value)} />
+                    <Label htmlFor="quantity-sell">Quantity</Label>
+                    <Input id="quantity-sell" type="number" inputMode="decimal" step="any" min="0" placeholder="0" value={quantity} onChange={e => setQuantity(e.target.value)} aria-describedby="sell-hint" />
+                    <div id="sell-hint" className="flex items-center justify-between text-sm text-muted-foreground tabular-nums">
+                      <span>You own {formatQuantity(ownedQuantity)}.</span>
+                      {ownedQuantity > 0 && (
+                        <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => setQuantity(String(ownedQuantity))}>
+                          Sell all
+                        </Button>
+                      )}
+                    </div>
                   </div>
                   <div className="space-y-2">
-                    <Label>Estimated Value</Label>
-                    <div className="text-2xl font-bold font-mono">${estimatedTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                    <p className="text-sm font-medium">Estimated proceeds</p>
+                    <p className="text-2xl font-semibold tabular-nums">{formatUSD(estimatedTotal)}</p>
                   </div>
                   <Button className="w-full" variant="destructive" onClick={handleTrade} disabled={isTrading}>
-                    {isTrading ? 'Executing...' : 'Review Sell Order'}
+                    {isTrading ? 'Executing...' : 'Review sell order'}
                   </Button>
                 </TabsContent>
               </Tabs>
@@ -382,16 +392,16 @@ export default function TradePage() {
             </AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-3 pt-2 text-sm">
-                <div className="grid grid-cols-2 gap-y-2 font-mono text-foreground">
-                  <span className="text-muted-foreground font-sans">Asset</span>
+                <div className="grid grid-cols-2 gap-y-2 tabular-nums text-foreground">
+                  <span className="text-muted-foreground">Asset</span>
                   <span className="text-right">{asset.symbol}</span>
-                  <span className="text-muted-foreground font-sans">Quantity</span>
-                  <span className="text-right">{pendingOrder?.quantity.toLocaleString('en-US', { maximumFractionDigits: 8 })}</span>
-                  <span className="text-muted-foreground font-sans">Current price</span>
-                  <span className="text-right">${pendingOrder?.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                  <span className="text-muted-foreground font-sans font-semibold">Estimated {pendingOrder?.side === 'sell' ? 'proceeds' : 'total'}</span>
+                  <span className="text-muted-foreground">Quantity</span>
+                  <span className="text-right">{formatQuantity(pendingOrder?.quantity)}</span>
+                  <span className="text-muted-foreground">Current price</span>
+                  <span className="text-right">{formatPrice(pendingOrder?.price)}</span>
+                  <span className="text-muted-foreground font-semibold">Estimated {pendingOrder?.side === 'sell' ? 'proceeds' : 'total'}</span>
                   <span className="text-right font-bold">
-                    ${((pendingOrder?.quantity ?? 0) * (pendingOrder?.price ?? 0)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    {formatUSD((pendingOrder?.quantity ?? 0) * (pendingOrder?.price ?? 0))}
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground">
@@ -406,7 +416,7 @@ export default function TradePage() {
               onClick={executeTrade}
               className={cn(pendingOrder?.side === 'sell' && 'bg-destructive text-destructive-foreground hover:bg-destructive/90')}
             >
-              Confirm {pendingOrder?.side === 'sell' ? 'Sell' : 'Buy'}
+              Confirm {pendingOrder?.side === 'sell' ? 'sell' : 'buy'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

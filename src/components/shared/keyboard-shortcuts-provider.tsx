@@ -10,6 +10,10 @@ export function KeyboardShortcutsProvider({ children }: { children: React.ReactN
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Leave browser shortcuts (Ctrl+P, Ctrl+T...) alone, and don't navigate
+      // away underneath an open dialog.
+      if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+
       // Ignore if user is typing in an input/textarea
       if (
         e.target instanceof HTMLInputElement ||
@@ -23,7 +27,7 @@ export function KeyboardShortcutsProvider({ children }: { children: React.ReactN
       switch (e.key.toLowerCase()) {
         case 't':
           e.preventDefault();
-          router.push('/trade/BTC');
+          router.push('/trade');
           break;
         case 'w':
           e.preventDefault();
@@ -34,10 +38,8 @@ export function KeyboardShortcutsProvider({ children }: { children: React.ReactN
           router.push('/portfolio');
           break;
         case 'h':
-          if (!e.ctrlKey && !e.metaKey) { // Avoid conflict with browser history
-            e.preventDefault();
-            router.push('/history');
-          }
+          e.preventDefault();
+          router.push('/history');
           break;
         case '/':
           e.preventDefault();
@@ -45,6 +47,8 @@ export function KeyboardShortcutsProvider({ children }: { children: React.ReactN
           const searchInput = document.querySelector('[data-search-input]') as HTMLInputElement;
           if (searchInput) {
             searchInput.focus();
+          } else {
+            router.push('/trade');
           }
           break;
         case '?':

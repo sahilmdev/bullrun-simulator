@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import Image from 'next/image';
 import useSWR from 'swr';
 import { signOut, useSession } from 'next-auth/react';
 import {
@@ -51,6 +50,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { BullRunLogo } from '@/components/icons';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { useToast } from '@/hooks/use-toast';
 
@@ -112,7 +112,7 @@ function StatCard({ title, value, sub, icon: Icon }: { title: string; value: str
         <Icon className="h-4 w-4 text-muted-foreground" />
       </CardHeader>
       <CardContent>
-        <div className="text-2xl font-bold font-mono">{value}</div>
+        <div className="text-2xl font-semibold tabular-nums">{value}</div>
         {sub && <p className="text-xs text-muted-foreground mt-1">{sub}</p>}
       </CardContent>
     </Card>
@@ -197,11 +197,11 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen bg-muted/30">
-      <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-30 border-b bg-card">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <Image src="/logo.jpg" alt="BullRun" width={32} height={32} className="rounded-md" />
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground"><BullRunLogo className="h-5 w-5" /></span>
             <span className="text-lg font-semibold">BullRun</span>
             <Badge variant="secondary">Admin</Badge>
           </div>
@@ -209,7 +209,7 @@ export default function AdminPage() {
             <span className="hidden text-sm text-muted-foreground sm:inline">{session?.user?.email}</span>
             <ThemeToggle />
             <Button variant="outline" size="sm" onClick={() => signOut({ callbackUrl: '/login' })}>
-              <LogOut className="mr-2 h-4 w-4" /> Sign out
+              <LogOut className="h-4 w-4" /> Sign out
             </Button>
           </div>
         </div>
@@ -218,11 +218,11 @@ export default function AdminPage() {
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Admin dashboard</h1>
+            <h1 className="text-2xl md:text-3xl">Admin dashboard</h1>
             <p className="text-sm text-muted-foreground">Manage players, balances and activity.</p>
           </div>
           <Button variant="outline" size="sm" onClick={refreshAll}>
-            <RefreshCw className="mr-2 h-4 w-4" /> Refresh
+            <RefreshCw className="h-4 w-4" /> Refresh
           </Button>
         </div>
 
@@ -262,7 +262,7 @@ export default function AdminPage() {
               </div>
               <Button variant="outline" asChild disabled={users.length === 0}>
                 <a href={`/api/admin/users/export${q ? `?q=${encodeURIComponent(q)}` : ''}`} download>
-                  <Download className="mr-2 h-4 w-4" /> Export CSV
+                  <Download className="h-4 w-4" /> Export CSV
                 </a>
               </Button>
             </div>
@@ -303,14 +303,14 @@ export default function AdminPage() {
                             <div className="font-medium">{u.fullName}</div>
                             <div className="text-xs text-muted-foreground">{u.email}</div>
                           </TableCell>
-                          <TableCell className="text-right font-mono">
+                          <TableCell className="text-right tabular-nums">
                             <div>{money(u.totalValue)}</div>
-                            <div className={`text-xs ${pnl >= 0 ? 'text-green-600' : 'text-red-500'}`}>
+                            <div className={`text-xs ${pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
                               {pnl >= 0 ? '+' : ''}
                               {money(pnl)}
                             </div>
                           </TableCell>
-                          <TableCell className="text-right font-mono">{money(u.cashBalance)}</TableCell>
+                          <TableCell className="text-right tabular-nums">{money(u.cashBalance)}</TableCell>
                           <TableCell className="text-right">{u.trades}</TableCell>
                           <TableCell className="text-right">{u.badges}</TableCell>
                           <TableCell className="whitespace-nowrap text-sm">{date(u.createdAt)}</TableCell>
@@ -373,15 +373,15 @@ export default function AdminPage() {
               <div className="mt-6 grid grid-cols-3 gap-3">
                 <div className="rounded-lg border p-3">
                   <div className="text-xs text-muted-foreground">Portfolio</div>
-                  <div className="font-mono font-semibold">{money(detail.user.totalValue)}</div>
+                  <div className="tabular-nums font-semibold">{money(detail.user.totalValue)}</div>
                 </div>
                 <div className="rounded-lg border p-3">
                   <div className="text-xs text-muted-foreground">Cash</div>
-                  <div className="font-mono font-semibold">{money(detail.user.cashBalance)}</div>
+                  <div className="tabular-nums font-semibold">{money(detail.user.cashBalance)}</div>
                 </div>
                 <div className="rounded-lg border p-3">
                   <div className="text-xs text-muted-foreground">Streak</div>
-                  <div className="font-mono font-semibold">{detail.user.loginStreak} {detail.user.loginStreak === 1 ? 'day' : 'days'}</div>
+                  <div className="tabular-nums font-semibold">{detail.user.loginStreak} {detail.user.loginStreak === 1 ? 'day' : 'days'}</div>
                 </div>
               </div>
 
@@ -403,9 +403,9 @@ export default function AdminPage() {
                       {detail.holdings.map((h) => (
                         <TableRow key={h.assetSymbol}>
                           <TableCell className="font-medium">{h.assetSymbol}</TableCell>
-                          <TableCell className="text-right font-mono">{h.quantity.toLocaleString(undefined, { maximumFractionDigits: 6 })}</TableCell>
-                          <TableCell className="text-right font-mono">{money(h.value)}</TableCell>
-                          <TableCell className={`text-right font-mono ${h.pnl >= 0 ? 'text-green-600' : 'text-red-500'}`}>
+                          <TableCell className="text-right tabular-nums">{h.quantity.toLocaleString(undefined, { maximumFractionDigits: 6 })}</TableCell>
+                          <TableCell className="text-right tabular-nums">{money(h.value)}</TableCell>
+                          <TableCell className={`text-right tabular-nums ${h.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
                             {h.pnl >= 0 ? '+' : ''}
                             {money(h.pnl)}
                           </TableCell>
@@ -446,8 +446,8 @@ export default function AdminPage() {
                         <div className="truncate">{l.description}</div>
                         <div className="text-xs text-muted-foreground">{dateTime(l.createdAt)}</div>
                       </div>
-                      <div className="text-right font-mono">
-                        <div className={l.amount >= 0 ? 'text-green-600' : 'text-red-500'}>
+                      <div className="text-right tabular-nums">
+                        <div className={l.amount > 0 ? 'text-gain' : undefined}>
                           {l.amount >= 0 ? '+' : ''}
                           {money(l.amount)}
                         </div>
@@ -460,13 +460,13 @@ export default function AdminPage() {
 
               <div className="mt-6 flex flex-wrap gap-2">
                 <Button size="sm" onClick={() => setAdjustTarget(detail.user)}>
-                  <DollarSign className="mr-2 h-4 w-4" /> Adjust cash
+                  <DollarSign className="h-4 w-4" /> Adjust cash
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => setConfirm({ kind: 'reset', user: detail.user })}>
-                  <RefreshCw className="mr-2 h-4 w-4" /> Reset
+                  <RefreshCw className="h-4 w-4" /> Reset
                 </Button>
                 <Button size="sm" variant="destructive" onClick={() => setConfirm({ kind: 'delete', user: detail.user })}>
-                  <Trash2 className="mr-2 h-4 w-4" /> Delete
+                  <Trash2 className="h-4 w-4" /> Delete
                 </Button>
               </div>
             </>

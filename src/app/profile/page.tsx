@@ -1,6 +1,6 @@
-
 'use client';
 
+import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -20,7 +20,10 @@ import { BadgeList } from '@/components/profile/badge-list';
 import { ThemeSelector } from '@/components/profile/theme-selector';
 import { ViewBalanceDialog } from '@/components/profile/view-balance-dialog';
 import { useTheme } from 'next-themes';
-import { useSession } from 'next-auth/react';
+import { signOut, useSession } from 'next-auth/react';
+import { BookOpen, LogOut } from 'lucide-react';
+import { GUIDE_URL } from '@/components/shared/rule-book-button';
+import { PageHeader } from '@/components/shared/page-header';
 import useSWR from 'swr';
 import {
   Dialog,
@@ -58,7 +61,8 @@ export default function ProfilePage() {
           setEmail(userData.email || '');
           setImagePreview(userData.avatar || '');
       }
-      if (userData?.themePreference) {
+      // The saved theme is for new devices; don't undo a choice made on this one.
+      if (userData?.themePreference && !localStorage.getItem('theme')) {
           setTheme(userData.themePreference);
       }
   }, [userData, setTheme]);
@@ -170,7 +174,7 @@ export default function ProfilePage() {
   if (isLoading || !session?.user) {
     return (
        <div className="space-y-6">
-            <h1 className="text-2xl font-semibold">Profile</h1>
+            <PageHeader title="Profile" />
             <Card>
                 <CardHeader>
                    <Skeleton className="h-8 w-32" />
@@ -214,13 +218,12 @@ export default function ProfilePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Profile</h1>
+      <PageHeader title="Profile">
         <ViewBalanceDialog userId={session?.user?.id || ''} />
-      </div>
+      </PageHeader>
       <Card>
         <CardHeader>
-          <CardTitle>Your Details</CardTitle>
+          <CardTitle>Your details</CardTitle>
           <CardDescription>
             View and update your personal information.
           </CardDescription>
@@ -237,7 +240,7 @@ export default function ProfilePage() {
               <div className="flex-1">
                 <Label htmlFor="avatar" className="cursor-pointer">
                   <Button type="button" variant="outline" size="sm" asChild>
-                    <span>Change Avatar</span>
+                    <span>Change avatar</span>
                   </Button>
                 </Label>
                 <Input
@@ -275,7 +278,7 @@ export default function ProfilePage() {
               />
             </div>
             <Button type="submit" disabled={isSaving}>
-              {isSaving ? 'Saving...' : 'Save Changes'}
+              {isSaving ? 'Saving...' : 'Save changes'}
             </Button>
           </form>
         </CardContent>
@@ -288,8 +291,11 @@ export default function ProfilePage() {
           <CardTitle>Preferences</CardTitle>
           <CardDescription>Customize your app experience.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-6">
           <ThemeSelector currentTheme={userData?.themePreference} />
+          <Button variant="outline" asChild>
+            <Link href={GUIDE_URL}><BookOpen /> Open the Rule Book</Link>
+          </Button>
         </CardContent>
       </Card>
       
@@ -299,11 +305,15 @@ export default function ProfilePage() {
         </CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground mb-4">
-            If you wish to change your password, click the button below to receive a password reset link to your email.
+            To change your password, we&apos;ll email you a 6-digit code.
           </p>
-          <Button variant="outline" onClick={handlePasswordReset}>
-            Change Password
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={handlePasswordReset}>Change password</Button>
+            {/* The side rail (and its log-out item) is hidden on phones. */}
+            <Button variant="outline" className="text-destructive" onClick={() => signOut({ callbackUrl: '/login' })}>
+              <LogOut /> Log out
+            </Button>
+          </div>
         </CardContent>
       </Card>
     </div>

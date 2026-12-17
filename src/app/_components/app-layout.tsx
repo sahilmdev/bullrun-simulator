@@ -41,7 +41,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     <div className="flex h-screen bg-background">
       <CollapsibleSidebar />
       <div className="flex min-w-0 flex-col flex-1 md:ml-20">
-        <main className="flex-1 overflow-auto p-4 pb-24 sm:p-6 sm:pb-24 md:p-8 bg-gradient-to-br from-background via-background/95 to-background/90">
+        <main className="flex-1 overflow-auto p-4 pb-24 sm:p-6 sm:pb-24 md:p-8">
           <div className="mx-auto max-w-7xl">
             {children}
           </div>

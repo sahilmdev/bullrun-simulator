@@ -4,75 +4,75 @@
 
 @layer base {
   :root {
-    --background: 0 0% 96.1%; /* #F5F5F5 */
-    --foreground: 240 10% 3.9%;
+    --background: 220 20% 97%;
+    --foreground: 225 18% 9%;
     --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
+    --card-foreground: 225 18% 9%;
     --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
-    --primary: 236 65% 30%; /* #1A237E */
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 90%;
-    --secondary-foreground: 240 10% 3.9%;
-    --muted: 0 0% 90%;
-    --muted-foreground: 0 0% 45.1%;
-    --accent: 180 100% 25.1%; /* #008080 */
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 85%;
-    --input: 0 0% 85%;
-    --ring: 236 65% 30%;
-    --radius: 0.5rem;
-    --chart-1: 236 65% 50%;
-    --chart-2: 180 100% 35%;
-    --chart-3: 210 40% 56.1%;
-    --chart-4: 24 9.8% 70%;
-    --chart-5: 343.7 91.2% 40%;
+    --popover-foreground: 225 18% 9%;
+    --primary: 238 63% 57%; /* Brand indigo: the same fill in both themes */
+    --primary-text: 238 63% 50%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 14% 93%;
+    --secondary-foreground: 225 18% 9%;
+    --muted: 220 14% 94%;
+    --muted-foreground: 223 10% 38%;
+    --accent: 220 14% 93%;
+    --accent-foreground: 225 18% 9%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --gain: 142 72% 29%; /* green-700, readable as small text on white */
+    --loss: 0 72% 51%; /* red-600 */
+    --border: 220 16% 89%;
+    --input: 220 14% 82%;
+    --ring: 238 63% 57%;
+    --radius: 0.75rem; /* 12px everywhere */
+    --chart-1: 238 63% 62%;
+    --chart-2: 174 60% 41%;
+    --chart-3: 36 88% 52%;
+    --chart-4: 340 68% 58%;
+    --chart-5: 202 78% 50%;
     --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 240 10% 3.9%;
-    --sidebar-primary: 236 65% 30%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 0 0% 94%;
-    --sidebar-accent-foreground: 240 10% 3.9%;
-    --sidebar-border: 0 0% 85%;
-    --sidebar-ring: 236 65% 30%;
+    --sidebar-foreground: 225 18% 9%;
+    --sidebar-primary: 238 63% 57%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 220 14% 94%;
+    --sidebar-accent-foreground: 225 18% 9%;
+    --sidebar-border: 220 16% 89%;
+    --sidebar-ring: 238 63% 57%;
   }
 
   .dark {
-    --background: 240 10% 3.9%; /* Near-black background */
-    --foreground: 0 0% 88%; /* Muted foreground, not pure white */
-    --card: 240 6% 8%; /* Dark translucent cards */
-    --card-foreground: 0 0% 88%;
-    --popover: 240 8% 6%;
-    --popover-foreground: 0 0% 88%;
-    --primary: 217 91% 60%; /* Muted blue accent */
-    --primary-foreground: 0 0% 95%;
-    --secondary: 240 4% 12%;
-    --secondary-foreground: 0 0% 75%;
-    --muted: 240 4% 12%;
-    --muted-foreground: 0 0% 55%; /* Muted secondary text */
-    --accent: 217 91% 60%;
-    --accent-foreground: 0 0% 95%;
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 5% 15%; /* Subtle dark borders */
-    --input: 240 5% 12%;
-    --ring: 217 91% 60%;
-    --radius: 1rem; /* 16px rounded corners */
-    --chart-1: 217 91% 60%;
-    --chart-2: 142 76% 36%;
-    --chart-3: 197 37% 48%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
-    --sidebar-background: 240 8% 6%; /* Darker sidebar */
-    --sidebar-foreground: 0 0% 85%;
-    --sidebar-primary: 217 91% 60%;
-    --sidebar-primary-foreground: 0 0% 95%;
-    --sidebar-accent: 240 4% 10%;
-    --sidebar-accent-foreground: 0 0% 85%;
-    --sidebar-border: 240 5% 12%;
-    --sidebar-ring: 217 91% 60%;
+    --background: 228 17% 6%;
+    --foreground: 220 17% 94%;
+    --card: 225 16% 10%;
+    --card-foreground: 220 17% 94%;
+    --popover: 225 16% 11%;
+    --popover-foreground: 220 17% 94%;
+    --primary: 238 63% 57%;
+    --primary-text: 238 88% 78%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 224 12% 17%;
+    --secondary-foreground: 220 17% 94%;
+    --muted: 224 12% 15%;
+    --muted-foreground: 222 11% 66%;
+    --accent: 224 12% 17%;
+    --accent-foreground: 220 17% 94%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --gain: 142 69% 58%; /* green-400 */
+    --loss: 0 91% 71%; /* red-400 */
+    --border: 224 12% 18%;
+    --input: 224 12% 26%;
+    --ring: 238 88% 78%;
+    --sidebar-background: 225 16% 10%;
+    --sidebar-foreground: 220 17% 94%;
+    --sidebar-primary: 238 63% 57%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 224 12% 15%;
+    --sidebar-accent-foreground: 220 17% 94%;
+    --sidebar-border: 224 12% 18%;
+    --sidebar-ring: 238 88% 78%;
   }
 }
 
@@ -81,13 +81,22 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    @apply bg-background text-foreground font-sans;
     font-synthesis: none;
-    text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+  /* Headings and big numbers use Archivo's wide cut; everything else is normal width. */
+  h1,
+  .font-wide {
+    font-stretch: 125%;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  /* Fixed-width digits keep live prices and table columns from shifting. */
+  table,
+  input {
+    font-variant-numeric: tabular-nums;
   }
 
   .prose {
@@ -154,105 +163,17 @@
   left: -9999px !important;
 }
 
-@layer utilities {
-  /* Glassmorphism card style */
-  .glass-card {
-    @apply bg-card/40 backdrop-blur-xl border border-border/50 shadow-lg;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
-  
-  .glass-card-hover {
-    @apply glass-card transition-all duration-300 hover:bg-card/60 hover:border-border/80 hover:shadow-xl;
-  }
-  
-  /* Premium shadow utilities */
-  .shadow-glass {
-    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
-  }
-  
-  .shadow-glass-lg {
-    box-shadow: 0 12px 48px 0 rgba(0, 0, 0, 0.5);
-  }
-  
-  /* Soft glow for interactive elements */
-  .glow-primary {
-    box-shadow: 0 0 20px rgba(96, 165, 250, 0.15);
-  }
-  
-  .glow-success {
-    box-shadow: 0 0 20px rgba(34, 197, 94, 0.15);
-  }
-  
-  .glow-danger {
-    box-shadow: 0 0 20px rgba(239, 68, 68, 0.15);
-  }
-  
-  /* Number display enhancements */
-  .number-display {
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
-  }
-  
-  /* Smooth value transitions */
-  .value-transition {
-    transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-  
-  /* Shimmer effect for loading */
-  @keyframes shimmer {
-    0% { background-position: -1000px 0; }
-    100% { background-position: 1000px 0; }
-  }
-  
-  .shimmer {
-    animation: shimmer 2s infinite linear;
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgba(255, 255, 255, 0.03) 50%,
-      transparent 100%
-    );
-    background-size: 1000px 100%;
-  }
-  
-  /* Pulse animation for highlights */
-  @keyframes pulse-glow {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.5; }
-  }
-  
-  .pulse-glow {
-    animation: pulse-glow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-  }
-  
-  /* Scale on hover */
-  .hover-lift {
-    transition: transform 0.2s ease-out;
-  }
-  
-  .hover-lift:hover {
-    transform: translateY(-2px);
-  }
-  
-  /* Stagger animation */
-  .stagger-fade-in {
-    animation: fadeInUp 0.5s ease-out forwards;
-    opacity: 0;
-  }
-  
-  @keyframes fadeInUp {
-    from {
-      opacity: 0;
-      transform: translateY(20px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-  
-  .stagger-1 { animation-delay: 0.1s; }
-  .stagger-2 { animation-delay: 0.2s; }
-  .stagger-3 { animation-delay: 0.3s; }
-  .stagger-4 { animation-delay: 0.4s; }
-  .stagger-5 { animation-delay: 0.5s; }
+}
+
+/* Breathing room when the tour scrolls to a highlighted element. */
+[data-tour] {
+  scroll-margin: 1.5rem;
 }

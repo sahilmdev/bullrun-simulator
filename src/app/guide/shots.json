@@ -1,0 +1,34 @@
+{
+  "badges": {
+    "width": 1452,
+    "height": 582
+  },
+  "compare": {
+    "width": 1452,
+    "height": 977
+  },
+  "confirm": {
+    "width": 768,
+    "height": 447
+  },
+  "dashboard": {
+    "width": 1452,
+    "height": 414
+  },
+  "history": {
+    "width": 1452,
+    "height": 1108
+  },
+  "market": {
+    "width": 1452,
+    "height": 812
+  },
+  "order": {
+    "width": 1452,
+    "height": 918
+  },
+  "portfolio": {
+    "width": 1452,
+    "height": 1035
+  }
+}

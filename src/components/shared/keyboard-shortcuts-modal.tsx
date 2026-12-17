@@ -36,7 +36,7 @@ export function KeyboardShortcutsModal() {
               <span className="text-sm font-medium text-muted-foreground">
                 {shortcut.description}
               </span>
-              <kbd className="px-3 py-1.5 text-sm font-bold rounded-md bg-background border-2 border-border shadow-sm font-mono">
+              <kbd className="px-3 py-1.5 text-sm font-bold rounded-md bg-background border-2 border-border shadow-sm tabular-nums">
                 {shortcut.key}
               </kbd>
             </div>

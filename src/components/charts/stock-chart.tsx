@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { LightweightChart } from './lightweight-chart';
 import type { PriceData } from '@/lib/types';
 
@@ -13,22 +13,19 @@ interface StockChartProps {
 }
 
 export function StockChart({ data, isPositive }: StockChartProps) {
+  // Memoised so a parent re-render doesn't rebuild the whole chart.
+  const chartData = useMemo(() => (data ?? []).map((item) => ({ time: item.time, value: item.price })), [data]);
+
   if (!data || data.length === 0) {
     return (
-      <div className="flex h-full w-full items-center justify-center rounded-lg border border-dashed border-border/50 bg-background/50">
+      <div className="flex h-full w-full items-center justify-center rounded-lg border border-dashed border-border bg-background/50">
         <p className="text-sm text-muted-foreground animate-pulse">Loading market data...</p>
       </div>
     );
   }
 
-  // Convert PriceData[] to format expected by LightweightChart
-  const chartData = data.map(item => ({
-    time: item.time,
-    value: item.price
-  }));
-
   return (
-    <div className="h-full w-full min-h-[300px]">
+    <div className="h-full w-full">
       <LightweightChart data={chartData} isPositive={isPositive} />
     </div>
   );

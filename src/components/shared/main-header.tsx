@@ -15,7 +15,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { BullRunLogo } from '@/components/icons';
 import { ThemeToggle } from './theme-toggle';
-import { LanguageSelector } from './language-selector';
+import { RuleBookButton } from './rule-book-button';
 import { useSession, signOut } from 'next-auth/react';
 import useSWR from 'swr';
 
@@ -34,7 +34,7 @@ export function MainHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b border-border/50 bg-background/80 backdrop-blur-xl px-6">
+    <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b border-border bg-background/80 backdrop-blur-xl px-6">
       <SidebarTrigger className="md:hidden" />
       <div className="flex items-center gap-3 md:hidden">
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
@@ -43,14 +43,14 @@ export function MainHeader() {
         <span className="font-semibold tracking-tight">BullRun</span>
       </div>
       <div className="relative ml-auto flex flex-1 items-center justify-end gap-2 md:grow-0">
-        <LanguageSelector />
+        <RuleBookButton />
         <ThemeToggle />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button 
               variant="ghost" 
               size="sm" 
-              className="gap-2 rounded-lg px-3 py-2 transition-all duration-200 hover:bg-accent/50"
+              className="gap-2 rounded-lg px-3 py-2 transition-all duration-200 hover:bg-accent"
             >
               <Avatar className='h-7 w-7'>
                 <AvatarImage src={userData?.avatar || session?.user?.image || ''} alt={userData?.fullName || session?.user?.name || ''} />
@@ -63,11 +63,11 @@ export function MainHeader() {
               </span>
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56 glass-card">
+          <DropdownMenuContent align="end" className="w-56 ">
             <DropdownMenuLabel className="font-normal">
               <div className="flex flex-col space-y-1.5">
                 <p className="text-sm font-medium leading-none">{userData?.fullName || session?.user?.name}</p>
-                <p className="text-xs leading-none text-muted-foreground/70">{session?.user?.email}</p>
+                <p className="text-xs leading-none text-muted-foreground">{session?.user?.email}</p>
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator className="bg-border/50" />

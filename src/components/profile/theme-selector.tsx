@@ -20,8 +20,8 @@ export function ThemeSelector({ currentTheme = 'system' }: ThemeSelectorProps) {
   const [selectedTheme, setSelectedTheme] = useState(currentTheme);
 
   useEffect(() => {
-    setSelectedTheme(currentTheme);
-  }, [currentTheme]);
+    setSelectedTheme(theme ?? currentTheme);
+  }, [theme, currentTheme]);
 
   const handleThemeChange = async (newTheme: string) => {
     setSelectedTheme(newTheme);
@@ -62,17 +62,17 @@ export function ThemeSelector({ currentTheme = 'system' }: ThemeSelectorProps) {
         onValueChange={handleThemeChange}
         className="flex gap-4"
       >
-        <Label htmlFor="light" className="flex flex-col items-center gap-2 cursor-pointer rounded-md border-2 border-transparent p-4 [&:has([data-state=checked])]:border-primary">
+        <Label htmlFor="light" className="flex flex-col items-center gap-2 cursor-pointer rounded-lg border-2 border-border p-4 focus-within:ring-2 focus-within:ring-ring [&:has([data-state=checked])]:border-primary">
           <Sun className="h-6 w-6" />
           <RadioGroupItem value="light" id="light" className="sr-only" />
           Light
         </Label>
-        <Label htmlFor="dark" className="flex flex-col items-center gap-2 cursor-pointer rounded-md border-2 border-transparent p-4 [&:has([data-state=checked])]:border-primary">
+        <Label htmlFor="dark" className="flex flex-col items-center gap-2 cursor-pointer rounded-lg border-2 border-border p-4 focus-within:ring-2 focus-within:ring-ring [&:has([data-state=checked])]:border-primary">
           <Moon className="h-6 w-6" />
           <RadioGroupItem value="dark" id="dark" className="sr-only" />
           Dark
         </Label>
-        <Label htmlFor="system" className="flex flex-col items-center gap-2 cursor-pointer rounded-md border-2 border-transparent p-4 [&:has([data-state=checked])]:border-primary">
+        <Label htmlFor="system" className="flex flex-col items-center gap-2 cursor-pointer rounded-lg border-2 border-border p-4 focus-within:ring-2 focus-within:ring-ring [&:has([data-state=checked])]:border-primary">
           <Laptop className="h-6 w-6" />
           <RadioGroupItem value="system" id="system" className="sr-only" />
           System

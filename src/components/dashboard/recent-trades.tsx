@@ -9,7 +9,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { Trade } from '@/lib/types';
 import { format } from 'date-fns';
@@ -39,13 +39,10 @@ export function RecentTrades() {
 
   return (
     <Card>
-      <CardHeader className='flex-row items-center justify-between'>
-        <div>
-            <CardTitle>Recent Trades</CardTitle>
-            <CardDescription>Your last 5 trades.</CardDescription>
-        </div>
+      <CardHeader className='flex-row items-center justify-between space-y-0'>
+        <CardTitle>Recent trades</CardTitle>
         <Button asChild variant="outline" size="sm">
-            <Link href="/history">View All</Link>
+            <Link href="/history">View all</Link>
         </Button>
       </CardHeader>
       <CardContent>
@@ -66,16 +63,16 @@ export function RecentTrades() {
             <TableBody>
               {recentTrades.map((trade, index) => (
                 <TableRow key={index}>
-                  <TableCell className="text-xs text-muted-foreground">
-                    {trade.timestamp ? format(new Date(trade.timestamp), 'P p') : 'N/A'}
+                  <TableCell className="whitespace-nowrap text-muted-foreground">
+                    {trade.timestamp ? format(new Date(trade.timestamp), 'd MMM, HH:mm') : 'N/A'}
                   </TableCell>
                   <TableCell className="font-medium">{trade.assetSymbol}</TableCell>
                   <TableCell>
-                    <Badge variant={trade.orderType === 'buy' ? 'default' : 'destructive'}>
-                      {trade.orderType.toUpperCase()}
+                    <Badge variant={trade.orderType === 'buy' ? 'default' : 'secondary'}>
+                      {trade.orderType === 'buy' ? 'Buy' : 'Sell'}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-right font-mono">{formatUSD(trade.totalAmount)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatUSD(trade.totalAmount)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

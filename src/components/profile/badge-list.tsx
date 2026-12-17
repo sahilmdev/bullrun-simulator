@@ -92,7 +92,7 @@ export function BadgeList({ userBadges }: BadgeListProps) {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Your Badges</CardTitle>
+                <CardTitle>Your badges</CardTitle>
                 <CardDescription>Achievements you've unlocked on your trading journey.</CardDescription>
             </CardHeader>
             <CardContent>
@@ -109,7 +109,7 @@ export function BadgeList({ userBadges }: BadgeListProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Your Badges</CardTitle>
+        <CardTitle>Your badges</CardTitle>
         <CardDescription>
           Achievements you've unlocked on your trading journey.
         </CardDescription>
@@ -123,16 +123,16 @@ export function BadgeList({ userBadges }: BadgeListProps) {
                 const Icon = iconMap[badge.icon] || PocketKnife;
                 
                 const rarityColors: Record<string, string> = {
-                  common: 'text-blue-500',
-                  rare: 'text-emerald-500',
-                  epic: 'text-purple-500',
-                  legendary: 'text-amber-500',
+                  common: 'text-sky-700 dark:text-sky-400',
+                  rare: 'text-emerald-700 dark:text-emerald-400',
+                  epic: 'text-violet-700 dark:text-violet-400',
+                  legendary: 'text-amber-700 dark:text-amber-400',
                 };
 
                 const rarityBg: Record<string, string> = {
-                  common: 'bg-blue-500/10 border-blue-500/30',
+                  common: 'bg-sky-500/10 border-sky-500/30',
                   rare: 'bg-emerald-500/10 border-emerald-500/30',
-                  epic: 'bg-purple-500/10 border-purple-500/30',
+                  epic: 'bg-violet-500/10 border-violet-500/30',
                   legendary: 'bg-amber-500/10 border-amber-500/30',
                 };
 
@@ -140,11 +140,12 @@ export function BadgeList({ userBadges }: BadgeListProps) {
                   <Tooltip key={badge.id}>
                     <TooltipTrigger asChild>
                       <div
+                        tabIndex={0}
                         className={cn(
-                          'flex w-28 flex-col items-center gap-2 rounded-lg border p-4 text-center transition-all duration-300',
+                          'flex w-28 flex-col items-center gap-2 rounded-lg border p-4 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                           hasBadge
-                            ? cn(rarityBg[badge.rarity] || 'border-primary/50 bg-primary/10', 'scale-105 shadow-sm')
-                            : 'border-dashed opacity-40 grayscale'
+                            ? cn(rarityBg[badge.rarity] || 'border-primary/50 bg-primary/10')
+                            : 'border-dashed'
                         )}
                       >
                         <Icon
@@ -157,7 +158,7 @@ export function BadgeList({ userBadges }: BadgeListProps) {
                         />
                         <span
                           className={cn(
-                            'text-xs font-bold uppercase tracking-tight',
+                            'text-xs font-semibold',
                             hasBadge 
                               ? (rarityColors[badge.rarity] || 'text-primary') 
                               : 'text-muted-foreground'
@@ -167,12 +168,12 @@ export function BadgeList({ userBadges }: BadgeListProps) {
                         </span>
                       </div>
                     </TooltipTrigger>
-                    <TooltipContent side="top" sideOffset={6} className="max-w-xs p-3 bg-popover border border-border shadow-xl z-[100]">
+                    <TooltipContent side="top" sideOffset={6} className="max-w-xs p-3 bg-popover border z-[100]">
                       <div className="space-y-1">
                         <div className="flex items-center justify-between gap-2">
                           <p className="font-bold text-base text-foreground">{badge.title}</p>
                           <span className={cn(
-                            "text-[10px] px-1.5 py-0.5 rounded-full border font-bold uppercase",
+                            "text-xs px-1.5 py-0.5 rounded-md border font-medium capitalize",
                             rarityBg[badge.rarity] || "bg-primary/10",
                             rarityColors[badge.rarity] || "text-primary"
                           )}>
@@ -183,15 +184,15 @@ export function BadgeList({ userBadges }: BadgeListProps) {
                           {badge.description}
                         </p>
                         {!hasBadge && (
-                          <div className="mt-2 pt-2 border-t border-border/50">
-                            <p className="text-xs font-semibold text-destructive flex items-center gap-1">
+                          <div className="mt-2 pt-2 border-t border-border">
+                            <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
                               <ZapOff className="h-3 w-3" /> Not earned yet
                             </p>
                           </div>
                         )}
                         {hasBadge && (
-                          <div className="mt-2 pt-2 border-t border-border/50">
-                            <p className="text-xs font-semibold text-emerald-500 flex items-center gap-1">
+                          <div className="mt-2 pt-2 border-t border-border">
+                            <p className="text-xs font-semibold text-gain flex items-center gap-1">
                               <ShieldCheck className="h-3 w-3" /> Achievement Unlocked
                             </p>
                           </div>
@@ -205,7 +206,7 @@ export function BadgeList({ userBadges }: BadgeListProps) {
           </TooltipProvider>
         ) : (
           <p className="text-muted-foreground">
-            No badges available yet. Keep trading and learning!
+            No badges to show right now.
           </p>
         )}
       </CardContent>

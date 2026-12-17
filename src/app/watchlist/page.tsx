@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useMemo } from 'react';
@@ -20,7 +20,10 @@ import { Star, CheckCircle2, Circle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAssetPrices } from '@/hooks/use-asset-prices';
 import dynamic from 'next/dynamic';
-import { formatCompactUSD } from '@/lib/format';
+import Link from 'next/link';
+import { formatCompactUSD, formatPrice } from '@/lib/format';
+import { ChangeText } from '@/components/shared/change-text';
+import { PageHeader } from '@/components/shared/page-header';
 
 // Pulls in lightweight-charts; only loaded when a comparison is shown.
 const WatchlistComparison = dynamic(() => import('@/components/dashboard/watchlist-comparison').then((m) => m.WatchlistComparison), { ssr: false });
@@ -73,12 +76,11 @@ export default function WatchlistPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">My Watchlist</h1>
+      <PageHeader title="Watchlist" subtitle="Select two or three assets to compare them side by side.">
         {selectedAssets.length > 0 && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-muted-foreground">
-              {selectedAssets.length} selected (min 2, max 3)
+              {selectedAssets.length} of 3 selected
             </span>
             <Button 
               variant="outline" 
@@ -92,13 +94,13 @@ export default function WatchlistPage() {
                 size="sm"
                 onClick={handleCompare}
               >
-                Compare {selectedAssets.length} Assets
+                Compare {selectedAssets.length} assets
               </Button>
             )}
           </div>
         )}
-      </div>
-      
+      </PageHeader>
+
       {showComparison && selectedAssets.length >= 2 && (
         <WatchlistComparison 
           watchedAssets={watchedAssets.filter(asset => selectedAssets.includes(asset.symbol))}
@@ -107,27 +109,26 @@ export default function WatchlistPage() {
       )}
       
       <Card>
-        <CardHeader>
-          <CardTitle>Watched Assets</CardTitle>
-          <CardDescription>A list of assets you are currently tracking.</CardDescription>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
           {isWatchlistLoading || areAssetsLoading ? (
-            renderSkeleton()
+            <div className="p-4">{renderSkeleton()}</div>
           ) : watchedAssets.length === 0 ? (
-            <p className="text-muted-foreground">Your watchlist is empty. Add assets from the Trade page.</p>
+            <div className="p-10 text-center">
+              <p className="font-semibold">Your watchlist is empty</p>
+              <p className="mb-4 mt-1 text-sm text-muted-foreground">Star an asset on the Trade page to follow its price here.</p>
+              <Button asChild><Link href="/trade">Go to Trade</Link></Button>
+            </div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-12"></TableHead>
-                  <TableHead className="w-12"></TableHead>
-                  <TableHead>Symbol</TableHead>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead className="text-right">Price</TableHead>
-                  <TableHead className="text-right">Change (%)</TableHead>
-                  <TableHead className="text-right">Market Cap</TableHead>
+                  <TableHead className="w-12 pr-0"><span className="sr-only">Compare</span></TableHead>
+                  <TableHead className="w-12 px-0"><span className="sr-only">Watchlist</span></TableHead>
+                  <TableHead className="px-2 sm:px-4">Asset</TableHead>
+                  <TableHead className="hidden md:table-cell">Type</TableHead>
+                  <TableHead className="px-2 text-right sm:px-4">Price</TableHead>
+                  <TableHead className="px-2 text-right sm:px-4">Today</TableHead>
+                  <TableHead className="hidden text-right sm:table-cell">Market cap</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -143,15 +144,17 @@ export default function WatchlistPage() {
                       onClick={() => handleRowClick(asset.symbol)} 
                       className={cn(
                         "cursor-pointer transition-colors",
-                        isSelected && "bg-primary/5 border-l-2 border-l-primary"
+                        isSelected && "bg-primary/10"
                       )}
                     >
-                      <TableCell onClick={(e) => toggleAssetSelection(asset.symbol, e)}>
+                      <TableCell className="pl-2 pr-0 sm:pl-4" onClick={(e) => toggleAssetSelection(asset.symbol, e)}>
                         <Button
                           variant={isSelected ? "default" : "outline"}
                           size="icon"
                           className="h-8 w-8"
                           title={isSelected ? 'Deselect for comparison' : 'Select for comparison'}
+                          aria-label={`${isSelected ? 'Deselect' : 'Select'} ${asset.symbol} for comparison`}
+                          aria-pressed={isSelected}
                           disabled={!isSelected && selectedAssets.length >= 3}
                         >
                           {isSelected ? (
@@ -161,34 +164,31 @@ export default function WatchlistPage() {
                           )}
                         </Button>
                       </TableCell>
-                      <TableCell onClick={(e) => { e.stopPropagation(); toggleWatchlist(asset.symbol); }}>
+                      <TableCell className="px-0" onClick={(e) => { e.stopPropagation(); toggleWatchlist(asset.symbol); }}>
                         <Button
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8"
-                          title={'Remove from watchlist'}
+                          title="Remove from watchlist"
+                          aria-label={`Remove ${asset.symbol} from watchlist`}
                         >
-                          <Star className={cn("h-4 w-4", "fill-yellow-400 text-yellow-500")} />
+                          <Star className={cn("h-4 w-4", "fill-amber-400 text-amber-500")} />
                         </Button>
                       </TableCell>
-                      <TableCell className="font-medium">{asset.symbol}</TableCell>
-                      <TableCell>{asset.name}</TableCell>
-                      <TableCell>
-                        <Badge variant={asset.type === 'crypto' ? 'secondary' : 'outline'}>
-                          {asset.type}
+                      <TableCell className="px-2 sm:px-4">
+                        <Link href={`/trade/${asset.symbol}`} onClick={(e) => e.stopPropagation()} className="rounded-sm font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                          {asset.symbol}
+                        </Link>
+                        <span className="block max-w-[5.5rem] truncate text-muted-foreground sm:max-w-none">{asset.name}</span>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">
+                        <Badge variant="outline">
+                          {asset.type === 'crypto' ? 'Crypto' : 'Stock'}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right font-mono">
-                        ${price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2})}
-                      </TableCell>
-                      <TableCell
-                        className={`text-right font-mono ${
-                          changePercent >= 0 ? 'text-green-600' : 'text-red-600'
-                        } dark:${changePercent >= 0 ? 'text-green-400' : 'text-red-400'}`}
-                      >
-                        {changePercent.toFixed(2)}%
-                      </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="px-2 text-right font-medium sm:px-4">{formatPrice(price)}</TableCell>
+                      <TableCell className="px-2 text-right sm:px-4"><ChangeText value={changePercent} /></TableCell>
+                      <TableCell className="hidden text-right text-muted-foreground sm:table-cell">
                         {formatCompactUSD(marketCap)}
                       </TableCell>
                     </TableRow>

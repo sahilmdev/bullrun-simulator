@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { CreditCard, TrendingUp, TrendingDown, Gift, Calendar, ArrowRight } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { formatSignedUSD, formatUSD } from '@/lib/format';
 
 
 interface BalanceTransaction {
@@ -43,29 +44,29 @@ export function ViewBalanceDialog({ userId }: { userId: string }) {
   const getTransactionIcon = (type: string, amount: number) => {
     switch (type) {
       case 'trade':
-        return amount < 0 ? <TrendingDown className="h-4 w-4 text-red-500" /> : <TrendingUp className="h-4 w-4 text-green-500" />;
+        return amount < 0 ? <TrendingDown className="h-4 w-4 text-muted-foreground" /> : <TrendingUp className="h-4 w-4 text-gain" />;
       case 'achievement':
-        return <Gift className="h-4 w-4 text-purple-500" />;
+        return <Gift className="h-4 w-4 text-muted-foreground" />;
       case 'daily-bonus':
-        return <Calendar className="h-4 w-4 text-blue-500" />;
+        return <Calendar className="h-4 w-4 text-muted-foreground" />;
       case 'manual-add':
-        return <TrendingUp className="h-4 w-4 text-green-500" />;
+        return <TrendingUp className="h-4 w-4 text-gain" />;
       case 'initial':
       default:
-        return <CreditCard className="h-4 w-4 text-gray-500" />;
+        return <CreditCard className="h-4 w-4 text-muted-foreground" />;
     }
   };
 
   const getTransactionColor = (amount: number) => {
-    return amount >= 0 ? 'text-green-600' : 'text-red-600';
+    return amount > 0 ? 'text-gain' : 'text-foreground'; // spending on a buy isn't a loss
   };
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button variant="default">
-          <CreditCard className="mr-2 h-4 w-4" />
-          View Balance
+        <Button variant="outline">
+          <CreditCard />
+          View balance
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
@@ -92,7 +93,7 @@ export function ViewBalanceDialog({ userId }: { userId: string }) {
         ) : (
           <div className="space-y-6">
             {/* Summary Cards */}
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid gap-3 sm:grid-cols-3">
               <Card>
                 <CardHeader className="pb-3">
                   <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -100,8 +101,8 @@ export function ViewBalanceDialog({ userId }: { userId: string }) {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-2xl font-bold text-blue-600">
-                    ${(balanceData?.initialBalance || 0).toLocaleString()}
+                  <p className="text-xl font-semibold tabular-nums">
+                    {formatUSD(balanceData.initialBalance)}
                   </p>
                 </CardContent>
               </Card>
@@ -113,8 +114,8 @@ export function ViewBalanceDialog({ userId }: { userId: string }) {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-2xl font-bold text-green-600">
-                    ${Math.max(0, balanceData?.totalEarned || 0).toLocaleString()}
+                  <p className="text-xl font-semibold tabular-nums">
+                    {formatUSD(Math.max(0, balanceData.totalEarned))}
                   </p>
                 </CardContent>
               </Card>
@@ -126,8 +127,8 @@ export function ViewBalanceDialog({ userId }: { userId: string }) {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-2xl font-bold text-primary">
-                    ${(balanceData?.currentBalance || 0).toLocaleString()}
+                  <p className="text-xl font-semibold tabular-nums">
+                    {formatUSD(balanceData.currentBalance)}
                   </p>
                 </CardContent>
               </Card>
@@ -141,10 +142,10 @@ export function ViewBalanceDialog({ userId }: { userId: string }) {
                   balanceData.transactions.map((tx, idx) => (
                     <div
                       key={idx}
-                      className="flex items-center justify-between p-3 rounded-lg border border-border/50 hover:bg-accent/30 transition-colors"
+                      className="flex items-center justify-between p-3 rounded-lg border border-border hover:bg-accent transition-colors"
                     >
                       <div className="flex items-center gap-3 flex-1">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/50">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted">
                           {getTransactionIcon(tx.type, tx.amount)}
                         </div>
                         <div className="flex-1 min-w-0">
@@ -162,13 +163,12 @@ export function ViewBalanceDialog({ userId }: { userId: string }) {
                       <div className="flex items-center gap-2 flex-shrink-0">
                         <div className="text-right">
                           <p className={`text-sm font-semibold ${getTransactionColor(tx.amount)}`}>
-                            {tx.amount >= 0 ? '+' : ''}${tx.amount.toLocaleString()}
+                            {formatSignedUSD(tx.amount)}
                           </p>
                           <p className="text-xs text-muted-foreground">
-                            Balance: ${tx.balanceAfter.toLocaleString()}
+                            Balance: {formatUSD(tx.balanceAfter)}
                           </p>
                         </div>
-                        <ArrowRight className="h-4 w-4 text-muted-foreground/50 flex-shrink-0" />
                       </div>
                     </div>
                   ))

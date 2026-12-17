@@ -33,7 +33,7 @@ export function AnimatedPrice({ symbol, className, showDirection = false }: Anim
   if (price === null) return <span className={cn("animate-pulse bg-muted rounded w-16 h-5", className)} />;
 
   return (
-    <div className={cn("inline-flex items-center gap-1 font-mono", className)}>
+    <div className={cn("inline-flex items-center gap-1 tabular-nums", className)}>
       <div className="relative overflow-hidden h-[1.2em]">
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.span
@@ -44,7 +44,7 @@ export function AnimatedPrice({ symbol, className, showDirection = false }: Anim
             transition={{ duration: 0.3, ease: "easeOut" }}
             className={cn(
               "block transition-colors duration-500",
-              flash === 'up' ? "text-green-500" : flash === 'down' ? "text-red-500" : ""
+              flash === 'up' ? "text-gain" : flash === 'down' ? "text-loss" : ""
             )}
           >
             {formatCurrency(price)}
@@ -53,8 +53,8 @@ export function AnimatedPrice({ symbol, className, showDirection = false }: Anim
       </div>
       {showDirection && direction !== 'flat' && (
         <span className={cn(
-          "text-[10px] font-bold",
-          direction === 'up' ? "text-green-500" : "text-red-500"
+          "text-xs font-bold",
+          direction === 'up' ? "text-gain" : "text-loss"
         )}>
           {direction === 'up' ? '▲' : '▼'}
         </span>

@@ -14,6 +14,7 @@ import { Skeleton } from '../ui/skeleton';
 import { useAssetPrices } from '@/hooks/use-asset-prices';
 import { useSession } from 'next-auth/react';
 import useSWR from 'swr';
+import { formatUSD } from '@/lib/format';
 
 
 const CHART_COLORS = [
@@ -66,15 +67,14 @@ export function PortfolioCharts() {
   }, [allocationData]);
 
   return (
-    <div className="grid gap-4 md:grid-cols-1">
-      <Card>
+      <Card className="h-full">
         <CardHeader>
-          <CardTitle>Asset Allocation</CardTitle>
+          <CardTitle>Allocation</CardTitle>
         </CardHeader>
         <CardContent className="pb-0">
           {isPortfolioLoading || areAssetsLoading ? (
             <div className="flex items-center justify-center py-8">
-              <Skeleton className="h-[300px] w-[300px] rounded-full" />
+              <Skeleton className="h-48 w-48 rounded-full" />
             </div>
           ) : allocationData.length > 0 ? (
             <ChartContainer
@@ -103,10 +103,12 @@ export function PortfolioCharts() {
                   data={allocationData} 
                   dataKey="value" 
                   nameKey="name"
-                  innerRadius={60}
-                  outerRadius={100}
+                  innerRadius="58%"
+                  outerRadius="90%"
                   paddingAngle={2}
                   strokeWidth={2}
+                  // Prices refresh every 15 s; animating would redraw the ring each time.
+                  isAnimationActive={false}
                 >
                   {allocationData.map((entry: any, index: number) => (
                     <Cell key={`cell-${index}`} fill={entry.fill} className="stroke-background" />
@@ -124,16 +126,16 @@ export function PortfolioCharts() {
                             <tspan
                               x={viewBox.cx}
                               y={viewBox.cy}
-                              className="fill-foreground text-2xl font-bold"
+                              className="fill-foreground text-lg font-semibold"
                             >
-                              ${totalValue.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                              {formatUSD(totalValue)}
                             </tspan>
                             <tspan
                               x={viewBox.cx}
                               y={(viewBox.cy || 0) + 24}
                               className="fill-muted-foreground text-sm"
                             >
-                              Total Value
+                              Holdings
                             </tspan>
                           </text>
                         );
@@ -150,11 +152,10 @@ export function PortfolioCharts() {
             </ChartContainer>
           ) : (
             <div className="flex items-center justify-center py-12">
-              <p className="text-muted-foreground">No holdings to display.</p>
+              <p className="text-center text-muted-foreground">Your holdings will be broken down here.</p>
             </div>
           )}
         </CardContent>
       </Card>
-    </div>
   );
 }

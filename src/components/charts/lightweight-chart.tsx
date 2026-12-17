@@ -6,27 +6,30 @@ import { useTheme } from 'next-themes';
 
 interface LightweightChartProps {
   data: { time: number; value: number }[];
-  isPositive: boolean;
+  isPositive?: boolean;
+  /** Brand colour instead of gain/loss, for series where "up" may just be a deposit. */
+  neutral?: boolean;
   className?: string;
 }
 
-export function LightweightChart({ data, isPositive, className }: LightweightChartProps) {
+export function LightweightChart({ data, isPositive = true, neutral = false, className }: LightweightChartProps) {
   const chartContainerRef = React.useRef<HTMLDivElement>(null);
   const chartRef = React.useRef<IChartApi | null>(null);
   const seriesRef = React.useRef<ISeriesApi<"Area"> | null>(null);
-  const { theme } = useTheme();
+  const { resolvedTheme } = useTheme();
 
   React.useEffect(() => {
     if (!chartContainerRef.current) return;
 
-    const isDark = theme === 'dark';
-    const chartColor = isPositive ? '#22c55e' : '#ef4444'; // Tailwind green-500 / red-500
+    const isDark = resolvedTheme === 'dark';
+    // Same gain/loss colours as the rest of the app (--gain and --loss in globals.css).
+    const chartColor = neutral ? (isDark ? '#9698f8' : '#4c50d7') : isPositive ? (isDark ? '#4ade80' : '#15803d') : isDark ? '#f87171' : '#dc2626';
 
     const chart = createChart(chartContainerRef.current, {
       layout: {
         background: { type: ColorType.Solid, color: 'transparent' },
         textColor: isDark ? '#94a3b8' : '#64748b',
-        fontFamily: 'Inter, sans-serif',
+        fontFamily: getComputedStyle(document.body).fontFamily,
       },
       grid: {
         vertLines: { color: isDark ? 'rgba(30, 41, 59, 0.5)' : 'rgba(226, 232, 240, 0.5)' },
@@ -93,13 +96,15 @@ export function LightweightChart({ data, isPositive, className }: LightweightCha
       }
     };
 
-    window.addEventListener('resize', handleResize);
+    // Follow the container, not just the window, so the chart always fits its card.
+    const observer = new ResizeObserver(handleResize);
+    observer.observe(chartContainerRef.current);
 
     return () => {
-      window.removeEventListener('resize', handleResize);
+      observer.disconnect();
       chart.remove();
     };
-  }, [data, isPositive, theme]);
+  }, [data, isPositive, neutral, resolvedTheme]);
 
   return <div ref={chartContainerRef} className={`${className} lightweight-chart-container`} style={{ width: '100%', height: '100%' }} />;
 }

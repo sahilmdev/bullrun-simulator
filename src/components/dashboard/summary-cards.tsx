@@ -1,10 +1,10 @@
 'use client';
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { TrendingUp, Wallet, Briefcase, Gift, Plus } from 'lucide-react';
-import { useMemo, useEffect, useState } from 'react';
+import { Card } from '@/components/ui/card';
+import { Gift, Plus } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { Skeleton } from '../ui/skeleton';
-import { useAssetPrices } from '@/hooks/use-asset-prices';
+import { usePortfolioSummary } from '@/hooks/use-portfolio-summary';
 import { useSession } from 'next-auth/react';
 import useSWR, { mutate } from 'swr';
 import { Button } from '../ui/button';
@@ -21,24 +21,18 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
+import { cn } from '@/lib/utils';
+import { formatPercent, formatSignedUSD, formatUSD } from '@/lib/format';
 
 
 export function SummaryCards() {
   const { data: session } = useSession();
-  const { assets, isLoading: areAssetsLoading } = useAssetPrices();
+  const { cash, holdingsValue, invested, totalValue, profit, profitPercent, isLoading } = usePortfolioSummary();
   const { toast } = useToast();
   const [isClaimingBonus, setIsClaimingBonus] = useState(false);
   const [isAddFundsOpen, setIsAddFundsOpen] = useState(false);
   const [fundAmount, setFundAmount] = useState('');
   const [isAddingFunds, setIsAddingFunds] = useState(false);
-
-  const { data: userData, isLoading: isUserLoading } = useSWR(
-    session?.user?.id ? `/api/users/${session.user.id}` : null
-  );
-
-  const { data: portfolioData, isLoading: isPortfolioLoading } = useSWR(
-    session?.user?.id ? `/api/users/${session.user.id}/portfolio` : null
-  );
 
   const { data: bonusData } = useSWR(
     session?.user?.id ? `/api/users/${session.user.id}/claim-daily-bonus` : null,
@@ -58,7 +52,7 @@ export function SummaryCards() {
 
       if (data.success) {
         toast({
-          title: 'Daily Bonus Claimed!',
+          title: 'Daily bonus claimed',
           description: data.loginStreak > 1 ? `${data.message} ${data.loginStreak}-day streak!` : data.message,
           duration: 7000,
         });
@@ -75,8 +69,9 @@ export function SummaryCards() {
           false
         );
         
-        // Also revalidate user data
-        mutate(session?.user?.id ? `/api/users/${session.user.id}` : null);
+        // Refresh everything that shows the balance (cards, history, value chart).
+        const prefix = `/api/users/${session.user.id}`;
+        mutate((key) => typeof key === 'string' && key.startsWith(prefix) && !key.endsWith('/claim-daily-bonus'));
       } else {
         toast({
           variant: 'destructive',
@@ -135,13 +130,17 @@ export function SummaryCards() {
       // Show the new balance immediately, then refetch.
       mutate(
         `/api/users/${session.user.id}`,
-        (cur: Record<string, unknown> | undefined) => (cur ? { ...cur, cashBalance: data.newBalance } : cur),
-        { revalidate: true }
+        (cur: Record<string, unknown> | undefined) => (cur
+          ? { ...cur, cashBalance: data.newBalance, netContributions: Number(cur.netContributions ?? 10000) + data.amountAdded }
+          : cur),
+        { revalidate: false }
       );
+      const prefix = `/api/users/${session.user.id}`;
+      mutate((key) => typeof key === 'string' && key.startsWith(prefix));
 
       toast({
         title: 'Funds Added Successfully',
-        description: `$${amount.toLocaleString()} has been added to your account. New balance: $${data.newBalance.toLocaleString()}`,
+        description: `${formatUSD(data.amountAdded)} added. New balance: ${formatUSD(data.newBalance)}`,
       });
 
       setFundAmount('');
@@ -149,7 +148,7 @@ export function SummaryCards() {
     } catch (error) {
       toast({
         variant: 'destructive',
-        title: 'Failed to Add Funds',
+        title: 'Failed to Add funds',
         description: error instanceof Error ? error.message : 'An error occurred',
       });
     } finally {
@@ -157,261 +156,155 @@ export function SummaryCards() {
     }
   };
 
-  const cashBalance: number = userData?.cashBalance || 0;
-
-  // Portfolio value = cash + market value of holdings (a new user with only cash
-  // used to see $0.00 here).
-  const { portfolioValue, totalCost, totalPL, totalPLPercent } = useMemo(() => {
-    const holdings = portfolioData?.holdings || [];
-    if (holdings.length === 0 || assets.length === 0) {
-        return { portfolioValue: cashBalance, totalCost: 0, totalPL: 0, totalPLPercent: 0 };
-    }
-
-    let currentPortfolioValue = 0;
-    let currentTotalCost = 0;
-
-    holdings.forEach((holding: { assetSymbol: string; quantity: number; avgBuyPrice: number }) => {
-      const price = assets.find(a => a.symbol === holding.assetSymbol)?.price || holding.avgBuyPrice;
-      currentPortfolioValue += holding.quantity * price;
-      currentTotalCost += holding.quantity * holding.avgBuyPrice;
-    });
-    
-    const pl = currentPortfolioValue - currentTotalCost;
-    const plPercent = currentTotalCost > 0 ? (pl / currentTotalCost) * 100 : 0;
-
-    return { 
-        portfolioValue: cashBalance + currentPortfolioValue,
-        totalCost: currentTotalCost, 
-        totalPL: pl, 
-        totalPLPercent: plPercent 
-    };
-  }, [portfolioData, assets, cashBalance]);
-
-  if (isUserLoading || isPortfolioLoading || areAssetsLoading) {
-      return (
-          <div className="space-y-4">
-              <div className="grid gap-4 md:grid-cols-3">
-                  <Card>
-                      <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'><CardTitle className="text-sm font-medium">Simulated Portfolio Value</CardTitle><TrendingUp className="h-4 w-4 text-muted-foreground" /></CardHeader>
-                      <CardContent><Skeleton className="h-8 w-1/2" /></CardContent>
-                  </Card>
-                  <Card>
-                      <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'><CardTitle className="text-sm font-medium">Simulated Cash Balance</CardTitle><Wallet className="h-4 w-4 text-muted-foreground" /></CardHeader>
-                      <CardContent><Skeleton className="h-8 w-1/2" /></CardContent>
-                  </Card>
-                  <Card>
-                      <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'><CardTitle className="text-sm font-medium">Total Invested</CardTitle><Briefcase className="h-4 w-4 text-muted-foreground" /></CardHeader>
-                      <CardContent><Skeleton className="h-8 w-1/2" /></CardContent>
-                  </Card>
-              </div>
-          </div>
-      )
-  }
-
-  const summaryData = [
-    {
-      title: 'Simulated Portfolio Value',
-      value: portfolioValue,
-      change: totalPL,
-      changePercent: totalPLPercent,
-      icon: <TrendingUp className="h-4 w-4 text-muted-foreground" />,
-      isCurrency: true,
-    },
-    {
-      title: 'Simulated Cash Balance',
-      value: cashBalance,
-      icon: <Wallet className="h-4 w-4 text-muted-foreground" />,
-      isCurrency: true,
-      showAddFunds: true,
-    },
-    {
-      title: 'Total Invested',
-      value: totalCost,
-      icon: <Briefcase className="h-4 w-4 text-muted-foreground" />,
-      isCurrency: true,
-    }
-  ];
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {bonusData?.canClaim && (
-        <Card className="relative overflow-hidden border-green-500/20 bg-gradient-to-br from-green-500/10 via-emerald-500/5 to-transparent backdrop-blur-xl glow-success">
-          <CardContent className="flex items-center justify-between p-6">
-            <div className="flex items-center gap-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-green-500/20 backdrop-blur-sm">
-                <Gift className="h-6 w-6 text-green-400" />
-              </div>
-              <div>
-                <p className="font-semibold text-foreground">Daily Bonus Available!</p>
-                <p className="text-sm text-muted-foreground/80">Claim your $1,000 daily login reward</p>
-              </div>
+        <Card className="flex flex-wrap items-center justify-between gap-4 p-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gain/10 text-gain">
+              <Gift className="h-5 w-5" />
             </div>
-            <Button 
-              onClick={handleClaimBonus}
-              disabled={isClaimingBonus}
-              className="rounded-lg bg-green-600/90 hover:bg-green-600 text-white shadow-lg transition-all duration-200"
-            >
-              {isClaimingBonus ? 'Claiming...' : 'Claim $1,000'}
-            </Button>
-          </CardContent>
+            <div>
+              <p className="font-semibold">Your daily bonus is ready</p>
+              <p className="text-sm text-muted-foreground">Claim it 5 days in a row to earn the Streak badge.</p>
+            </div>
+          </div>
+          <Button onClick={handleClaimBonus} disabled={isClaimingBonus}>
+            {isClaimingBonus ? 'Claiming...' : 'Claim $1,000'}
+          </Button>
         </Card>
       )}
 
-      {bonusData && !bonusData.canClaim && bonusData.nextBonusAvailable && (
-        <Card className="relative overflow-hidden border-border/30 bg-card/20 backdrop-blur-xl">
-          <CardContent className="flex items-center justify-between p-6">
-            <div className="flex items-center gap-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-muted/30 backdrop-blur-sm">
-                <Gift className="h-6 w-6 text-muted-foreground/50" />
-              </div>
-              <div>
-                <p className="font-semibold text-muted-foreground">Daily Bonus Claimed</p>
-                <p className="text-sm text-muted-foreground/60">
-                  Come back tomorrow for your next $1,000 reward
-                </p>
-              </div>
-            </div>
-            <Button 
-              disabled
-              variant="outline"
-              className="rounded-lg opacity-40 cursor-not-allowed border-border/30"
-            >
-              Claimed Today
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-      
-      <div className="grid gap-6 md:grid-cols-3">
-      {summaryData.map((item, index) => (
-        <Card key={index} className={`group hover-lift stagger-fade-in stagger-${index + 1} cursor-pointer overflow-hidden relative`}>
-          <div className="absolute inset-0 shimmer opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-            <CardTitle className="text-sm font-medium text-muted-foreground/80 uppercase tracking-wide">{item.title}</CardTitle>
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted/30 backdrop-blur-sm group-hover:bg-muted/50 group-hover:scale-110 transition-all duration-300">
-              {item.icon}
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-4xl font-bold tracking-tighter number-display value-transition bg-gradient-to-br from-foreground to-foreground/70 bg-clip-text text-transparent">
-              {item.isCurrency && <span className="text-2xl font-semibold opacity-70">$</span>}
-              {(item.value || 0).toLocaleString('en-US', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
-            </div>
-            {item.change !== undefined && item.changePercent !== undefined && (
-              <div className="mt-3 flex items-center gap-2">
-                <div className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                  item.change >= 0 
-                    ? 'bg-green-500/10 text-green-500' 
-                    : 'bg-red-500/10 text-red-500'
-                }`}>
-                  <span className="text-sm">{item.change >= 0 ? '↗' : '↘'}</span>
-                  <span>
-                    {item.change >= 0 ? '+' : ''}
-                    {(item.change || 0).toLocaleString('en-US', {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </span>
+      <Card className="grid divide-y md:grid-cols-3 md:divide-x md:divide-y-0">
+        <Stat tourId="portfolio-value" label="Portfolio value" value={totalValue} isLoading={isLoading} emphasis>
+          <span className={cn('text-sm font-medium tabular-nums', profit >= 0 ? 'text-gain' : 'text-loss')}>
+            {formatSignedUSD(profit)} ({formatPercent(profitPercent)})
+          </span>
+          <span className="text-sm text-muted-foreground">total profit</span>
+        </Stat>
+        <Stat tourId="cash" label="Cash" value={cash} isLoading={isLoading}>
+          <Dialog open={isAddFundsOpen} onOpenChange={setIsAddFundsOpen}>
+            <DialogTrigger asChild>
+              <Button variant="outline" size="sm" >
+                <Plus />
+                Add funds
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Add practice cash</DialogTitle>
+                <DialogDescription>
+                  Add simulated cash to your trading account. Current balance: {formatUSD(cash)}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
+                <div className="space-y-2">
+                  <Label htmlFor="amount">Amount ($)</Label>
+                  <Input
+                    id="amount"
+                    type="number"
+                    placeholder="Enter amount"
+                    value={fundAmount}
+                    onChange={(e) => setFundAmount(e.target.value)}
+                    disabled={isAddingFunds}
+                    min="1"
+                    max="100000"
+                    step="100"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Maximum $100,000 per transaction
+                  </p>
                 </div>
-                <span className="text-xs text-muted-foreground/60 font-medium">
-                  {(item.changePercent || 0).toFixed(2)}%
-                </span>
-              </div>
-            )}
-            {item.showAddFunds && (
-              <Dialog open={isAddFundsOpen} onOpenChange={setIsAddFundsOpen}>
-                <DialogTrigger asChild>
-                  <Button variant="outline" size="sm" className="w-full mt-2">
-                    <Plus className="mr-1 h-3 w-3" />
-                    Add Funds
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setFundAmount('1000')}
+                    disabled={isAddingFunds}
+                  >
+                    $1,000
                   </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Add Virtual Funds</DialogTitle>
-                    <DialogDescription>
-                      Add simulated cash to your trading account. Current balance: ${(userData?.cashBalance || 0).toLocaleString()}
-                    </DialogDescription>
-                  </DialogHeader>
-                  <div className="space-y-4 py-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="amount">Amount ($)</Label>
-                      <Input
-                        id="amount"
-                        type="number"
-                        placeholder="Enter amount"
-                        value={fundAmount}
-                        onChange={(e) => setFundAmount(e.target.value)}
-                        disabled={isAddingFunds}
-                        min="1"
-                        max="100000"
-                        step="100"
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        Maximum $100,000 per transaction
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setFundAmount('1000')}
-                        disabled={isAddingFunds}
-                      >
-                        $1,000
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setFundAmount('5000')}
-                        disabled={isAddingFunds}
-                      >
-                        $5,000
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setFundAmount('10000')}
-                        disabled={isAddingFunds}
-                      >
-                        $10,000
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setFundAmount('50000')}
-                        disabled={isAddingFunds}
-                      >
-                        $50,000
-                      </Button>
-                    </div>
-                  </div>
-                  <DialogFooter>
-                    <Button
-                      variant="outline"
-                      onClick={() => setIsAddFundsOpen(false)}
-                      disabled={isAddingFunds}
-                    >
-                      Cancel
-                    </Button>
-                    <Button onClick={handleAddFunds} disabled={isAddingFunds}>
-                      {isAddingFunds ? 'Adding...' : 'Add Funds'}
-                    </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-            )}
-          </CardContent>
-        </Card>
-      ))}
-      </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setFundAmount('5000')}
+                    disabled={isAddingFunds}
+                  >
+                    $5,000
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setFundAmount('10000')}
+                    disabled={isAddingFunds}
+                  >
+                    $10,000
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setFundAmount('50000')}
+                    disabled={isAddingFunds}
+                  >
+                    $50,000
+                  </Button>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button
+                  variant="outline"
+                  onClick={() => setIsAddFundsOpen(false)}
+                  disabled={isAddingFunds}
+                >
+                  Cancel
+                </Button>
+                <Button onClick={handleAddFunds} disabled={isAddingFunds}>
+                  {isAddingFunds ? 'Adding...' : 'Add funds'}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </Stat>
+        <Stat label="Holdings" value={holdingsValue} isLoading={isLoading}>
+          <span className="text-sm text-muted-foreground tabular-nums">{formatUSD(invested)} invested</span>
+        </Stat>
+      </Card>
+
+      {bonusData && !bonusData.canClaim && (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Gift className="h-4 w-4" aria-hidden="true" />
+          Daily bonus claimed. The next $1,000 unlocks at midnight UTC.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Stat({ tourId, label, value, isLoading, emphasis, children }: {
+  tourId?: string;
+  label: string;
+  value: number;
+  isLoading: boolean;
+  emphasis?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="p-6" data-tour={tourId}>
+      <p className="text-sm text-muted-foreground">{label}</p>
+      {isLoading ? (
+        <Skeleton className="mt-2 h-16 w-40" />
+      ) : (
+        <>
+          <p className={cn('mt-1 tabular-nums', emphasis ? 'font-wide text-2xl xl:text-3xl' : 'text-2xl font-semibold xl:leading-10')}>
+            {formatUSD(value)}
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">{children}</div>
+        </>
+      )}
     </div>
   );
 }

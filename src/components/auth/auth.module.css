@@ -1,0 +1,285 @@
+/* Login, signup and password reset: a rising chart splits the page and the
+   form sits on the brand colour under the line. */
+.page {
+  position: relative;
+  display: flex;
+  min-height: 100svh;
+  overflow: hidden;
+  background: hsl(var(--background));
+}
+/* The chart is one screen tall; this continues its fill when a form is longer. */
+.page::before {
+  content: '';
+  position: absolute;
+  inset: calc(100svh - 1px) 0 0;
+  background: hsl(var(--primary));
+}
+.chart {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100svh;
+  fill: hsl(var(--primary));
+}
+.chartPhone {
+  display: none;
+}
+.toggle {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  z-index: 1;
+}
+.say {
+  position: absolute;
+  top: 40px;
+  left: 5vw;
+}
+.say h2 {
+  max-width: 10ch;
+  margin-top: 9vh;
+  font-size: clamp(36px, 5vw, 72px);
+  line-height: 1;
+  text-wrap: balance;
+}
+.say p {
+  max-width: 30ch;
+  margin-top: 18px;
+  color: hsl(var(--muted-foreground));
+}
+.box {
+  position: relative;
+  width: 380px;
+  margin: auto 6vw 7vh auto;
+  padding-top: 28vh;
+  color: #fff;
+}
+@media (max-width: 1180px) {
+  .box {
+    padding-top: 38vh;
+  }
+}
+
+.form {
+  display: grid;
+  gap: 18px;
+}
+.form h1 {
+  font-size: 28px;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.lead {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+  color: #e6e7fd;
+}
+.field {
+  display: grid;
+  gap: 6px;
+}
+.labels {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.field label,
+.label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.control {
+  position: relative;
+}
+.control input,
+.code input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: #fff;
+  color: #13151b;
+  color-scheme: light;
+}
+.control input::placeholder {
+  color: #575c6a;
+}
+.control input:focus,
+.code input:focus {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.control input:disabled,
+.code input:disabled {
+  opacity: 0.75;
+}
+.password input {
+  padding-right: 68px;
+}
+.show {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  translate: 0 -50%;
+  color: #575c6a;
+  font-size: 14px;
+  font-weight: 600;
+}
+.show:hover {
+  color: #13151b;
+}
+.show:focus-visible {
+  outline: 2px solid #4b50d7;
+}
+.code {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+.code input {
+  height: 56px;
+  padding: 0;
+  text-align: center;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+/* Errors: pale panel with deep red text. Red straight on the indigo can't be read. */
+.control input[aria-invalid='true'],
+.code input[aria-invalid='true'] {
+  border: 3px solid #e0162b;
+  background: #ffe8e8;
+}
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #ffe8e8;
+  color: #a50e1e;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.error svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+}
+.error a,
+.error button {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.error :focus-visible {
+  outline: 2px solid #a50e1e;
+  outline-offset: 2px;
+}
+
+.rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: #e6e7fd;
+  font-size: 14px;
+}
+.rules .met {
+  color: #c4f8d5;
+}
+.submit {
+  display: grid;
+  place-items: center;
+  height: 46px;
+  border-radius: 10px;
+  background: #13151b;
+  color: #fff;
+  font-weight: 600;
+  transition: background 0.15s;
+}
+.submit:hover {
+  background: #262a35;
+}
+.submit:disabled {
+  cursor: default;
+  opacity: 0.8;
+}
+.link {
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.link:disabled {
+  font-weight: 400;
+  text-decoration: none;
+  color: #e6e7fd;
+}
+.submit:focus-visible,
+.link:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  color: #e6e7fd;
+  font-size: 14px;
+}
+.foot .link:not(:disabled) {
+  color: #fff;
+}
+.tick {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #fff;
+  color: hsl(var(--primary));
+}
+
+/* Phones and small tablets: chart on top, form below it. */
+@media (max-width: 980px) {
+  .page::before {
+    top: 269px;
+  }
+  .chart {
+    display: none;
+  }
+  .chartPhone {
+    display: block;
+    height: 270px;
+  }
+  .toggle {
+    top: 16px;
+    right: 16px;
+  }
+  .say {
+    top: 24px;
+    left: 24px;
+  }
+  .say h2 {
+    margin-top: 20px;
+    font-size: 32px;
+  }
+  .say p {
+    display: none;
+  }
+  .box {
+    width: min(440px, 100% - 48px);
+    margin: 0 auto 32px;
+    padding-top: 270px;
+  }
+}

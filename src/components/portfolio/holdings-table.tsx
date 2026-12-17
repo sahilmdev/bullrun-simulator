@@ -1,69 +1,30 @@
 'use client';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import type { Holding } from '@/lib/types';
-import { Skeleton } from '../ui/skeleton';
-import { useAssetPrices } from '@/hooks/use-asset-prices';
-import { useSession } from 'next-auth/react';
-import useSWR from 'swr';
-import { formatPrice, formatQuantity } from '@/lib/format';
 
+import Link from 'next/link';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { usePortfolioSummary } from '@/hooks/use-portfolio-summary';
+import { formatPercent, formatPrice, formatQuantity, formatSignedUSD, formatUSD } from '@/lib/format';
+import { cn } from '@/lib/utils';
 
 export function HoldingsTable() {
-  const { data: session } = useSession();
-  const { assets, isLoading: areAssetsLoading } = useAssetPrices();
+  const { holdings, isLoading } = usePortfolioSummary();
 
-  const { data: portfolio, isLoading: isPortfolioLoading } = useSWR(
-    session?.user?.id ? `/api/users/${session.user.id}/portfolio` : null
-  );
-
-  if (isPortfolioLoading || areAssetsLoading) {
+  if (isLoading) {
     return (
       <div className="space-y-2">
-        {[...Array(3)].map((_, i) => (
-          <div className="flex items-center space-x-4" key={i}>
-            <Skeleton className="h-12 w-full" />
-          </div>
-        ))}
+        {[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 w-full" />)}
       </div>
     );
   }
 
-  const holdings = portfolio?.holdings || [];
-
-  const enrichedHoldings = holdings.map((holding: { assetSymbol: string; quantity: number; avgBuyPrice: number }) => {
-    const asset = assets.find(a => a.symbol === holding.assetSymbol);
-    if (!asset || !asset.price) return null;
-
-    const currentValue = holding.quantity * asset.price;
-    const totalCost = holding.quantity * holding.avgBuyPrice;
-    const changePercent = totalCost > 0 ? ((currentValue - totalCost) / totalCost) * 100 : 0;
-    const totalPL = currentValue - totalCost;
-
-    return {
-      ...holding,
-      currentValue,
-      changePercent,
-      totalPL,
-    };
-  }).filter(Boolean);
-
-  if (enrichedHoldings.length === 0) {
+  if (holdings.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-12 text-center">
-        <div className="rounded-full bg-muted/30 p-6 mb-4">
-          <svg className="h-12 w-12 text-muted-foreground/50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
-          </svg>
-        </div>
-        <p className="text-lg font-semibold text-muted-foreground">No holdings yet</p>
-        <p className="text-sm text-muted-foreground/60 mt-1">Start trading to build your portfolio</p>
+      <div className="py-8 text-center">
+        <p className="font-semibold">{"You don't have any holdings yet"}</p>
+        <p className="mb-4 mt-1 text-sm text-muted-foreground">Start trading to build your portfolio</p>
+        <Button asChild><Link href="/trade">Go to Trade</Link></Button>
       </div>
     );
   }
@@ -71,45 +32,30 @@ export function HoldingsTable() {
   return (
     <Table>
       <TableHeader>
-        <TableRow className="border-border/50">
-          <TableHead className="font-semibold">Symbol</TableHead>
-          <TableHead className="font-semibold">Quantity</TableHead>
-          <TableHead className="text-right font-semibold">Avg. Buy Price</TableHead>
-          <TableHead className="text-right font-semibold">Current Value</TableHead>
-          <TableHead className="text-right font-semibold">Total P/L</TableHead>
+        <TableRow className="hover:bg-transparent">
+          <TableHead className="pl-0">Asset</TableHead>
+          <TableHead className="hidden text-right sm:table-cell">Quantity</TableHead>
+          <TableHead className="hidden text-right sm:table-cell">Avg. price</TableHead>
+          <TableHead className="text-right">Value</TableHead>
+          <TableHead className="pr-0 text-right">Profit</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {enrichedHoldings.map((holding: any, index: number) => (
-          <TableRow 
-            key={holding.assetSymbol}
-            className="border-border/30 transition-all duration-200 hover:bg-accent/20 group cursor-pointer"
-          >
-            <TableCell className="font-bold text-base">{holding.assetSymbol}</TableCell>
-            <TableCell className="number-display font-semibold">{formatQuantity(holding.quantity)}</TableCell>
-            <TableCell className="text-right number-display font-medium">
-              {formatPrice(holding.avgBuyPrice)}
+        {holdings.map((h) => (
+          <TableRow key={h.assetSymbol}>
+            <TableCell className="pl-0">
+              <Link href={`/trade/${h.assetSymbol}`} className="rounded-sm font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                {h.assetSymbol}
+              </Link>
+              <span className="hidden text-muted-foreground sm:block">{h.assetName}</span>
+              <span className="block text-muted-foreground sm:hidden">{formatQuantity(h.quantity)} at {formatPrice(h.avgBuyPrice)}</span>
             </TableCell>
-            <TableCell className="text-right number-display font-bold text-base">
-              <span className="text-xs text-muted-foreground/60">$</span>
-              {holding.currentValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </TableCell>
-            <TableCell className="text-right">
-              <div className="flex flex-col items-end gap-1">
-                <div className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-bold ${
-                  holding.changePercent >= 0 
-                    ? 'bg-green-500/10 text-green-500' 
-                    : 'bg-red-500/10 text-red-500'
-                }`}>
-                  <span className="text-base">{holding.changePercent >= 0 ? '\u2197' : '\u2198'}</span>
-                  <span className="number-display">
-                    {holding.totalPL >= 0 ? '+' : ''}${Math.abs(holding.totalPL).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </span>
-                </div>
-                <span className="text-xs text-muted-foreground/60 font-medium">
-                  {holding.changePercent >= 0 ? '+' : ''}{holding.changePercent.toFixed(2)}%
-                </span>
-              </div>
+            <TableCell className="hidden text-right sm:table-cell">{formatQuantity(h.quantity)}</TableCell>
+            <TableCell className="hidden text-right sm:table-cell">{formatPrice(h.avgBuyPrice)}</TableCell>
+            <TableCell className="text-right font-medium">{formatUSD(h.currentValue)}</TableCell>
+            <TableCell className={cn('pr-0 text-right font-medium', h.totalPL >= 0 ? 'text-gain' : 'text-loss')}>
+              {formatSignedUSD(h.totalPL)}
+              <span className="block">{formatPercent(h.changePercent)}</span>
             </TableCell>
           </TableRow>
         ))}

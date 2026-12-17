@@ -19,10 +19,39 @@ const config = {
     },
     extend: {
       fontFamily: {
-        body: ['var(--font-inter)', 'sans-serif'],
-        headline: ['var(--font-inter)', 'sans-serif'],
+        sans: ['var(--font-archivo)', 'system-ui', 'sans-serif'],
+        body: ['var(--font-archivo)', 'system-ui', 'sans-serif'],
+        headline: ['var(--font-archivo)', 'system-ui', 'sans-serif'],
+      },
+      // Fixed type scale: 12 / 14 / 16 / 20 / 24 / 32.
+      fontSize: {
+        xs: ['0.75rem', { lineHeight: '1rem' }],
+        sm: ['0.875rem', { lineHeight: '1.25rem' }],
+        base: ['1rem', { lineHeight: '1.5rem' }],
+        lg: ['1.25rem', { lineHeight: '1.75rem' }],
+        xl: ['1.25rem', { lineHeight: '1.75rem' }],
+        '2xl': ['1.5rem', { lineHeight: '2rem' }],
+        '3xl': ['2rem', { lineHeight: '2.5rem' }],
+        '4xl': ['2rem', { lineHeight: '2.5rem' }],
+      },
+      boxShadow: {
+        card: '0 1px 2px 0 rgb(15 17 26 / 0.05)',
+      },
+      // Text uses a lighter tint of the brand/danger colour in dark mode so it
+      // stays readable; fills (bg-primary) are the same colour in both themes.
+      textColor: {
+        primary: {
+          DEFAULT: 'hsl(var(--primary-text))',
+          foreground: 'hsl(var(--primary-foreground))',
+        },
+        destructive: {
+          DEFAULT: 'hsl(var(--loss))',
+          foreground: 'hsl(var(--destructive-foreground))',
+        },
       },
       colors: {
+        gain: 'hsl(var(--gain))',
+        loss: 'hsl(var(--loss))',
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
@@ -78,8 +107,8 @@ const config = {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) * 0.75)',
         sm: 'calc(var(--radius) * 0.5)',
-        xl: 'calc(var(--radius) * 1.25)', /* 20px */
-        '2xl': 'calc(var(--radius) * 1.5)', /* 24px */
+        xl: 'var(--radius)',
+        '2xl': 'var(--radius)',
       },
       backdropBlur: {
         xs: '2px',
